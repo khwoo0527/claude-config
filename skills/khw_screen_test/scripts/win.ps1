@@ -1,5 +1,5 @@
 ﻿<#
-범용 창 조작 — 마우스·키보드를 쓰지 않고 창 핸들에 메시지를 보낸다 (WinForms · Delphi VCL 공통 Win32 컨트롤).
+범용 창 조작 — 마우스·키보드를 쓰지 않고 창 핸들에 메시지를 보낸다 (WinForms 등 hwnd 가 있는 Win32 컨트롤 공통).
 
 대상 창:  -ProcId <pid>  또는  -Title '<와일드카드>'   (기본: 그 프로세스의 메인 창)
           -Hwnd <top-level hwnd>  (대화상자 등 다른 최상위 창을 직접 지정)
@@ -9,7 +9,7 @@
   windows                     프로세스의 보이는 최상위 창 목록 (대화상자 찾기)
   list      [-All]            자식 컨트롤 목록 (기본: 보이는 것만)
   menu-list                   메뉴 전체 (ID 포함)
-  menu      -Path '이동>수입통계'   메뉴 항목 실행 (& 와 단축키 표기는 무시하고 비교)
+  menu      -Path '파일>열기'       메뉴 항목 실행 (& 와 단축키 표기는 무시하고 비교)
   click                       버튼·체크박스·라디오 클릭 (BM_CLICK)
   command                     부모에게 WM_COMMAND(BN_CLICKED) — click 이 안 먹을 때
   settext   -Value '...'      편집 컨트롤 텍스트 설정 (WM_SETTEXT)
@@ -17,7 +17,7 @@
   combo     -Index n          콤보 선택 + CBN_SELCHANGE 통지
   combo-list                  콤보 항목 목록
   tree      -Path '0/3'       트리 항목 선택 (루트부터 자식 순번 경로, AfterSelect 발생)
-  key       -Keys 'ENTER'     키 전송 (ENTER TAB ESC UP DOWN LEFT RIGHT HOME END F1~F12 PGUP PGDN, 그 외는 문자)
+  key       -Keys 'ENTER'     키 전송 (ENTER TAB ESC UP DOWN LEFT RIGHT HOME END F1~F12 PGUP PGDN DEL BACK SPACE, 그 외는 문자)
   capture   -Out <png>        대상 창만 캡처 (PrintWindow)
 #>
 param(

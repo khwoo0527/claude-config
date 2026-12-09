@@ -23,7 +23,7 @@ Claude Code 가 네이티브로 자동 로딩하는 것:
 | 사용자 홈 auto-memory | 매 세션 |
 
 > 🔑 **`paths` 는 조건부 자동 로딩의 트리거다** (구 정책의 "단순 메타데이터" 서술은 폐기 — 2026-07-03).
-> ⚠️ **상시 로딩 예산**: `paths` 없는 rules 총량은 **~35KB 이내** 유지 (현 실측 ~33KB: rules/memory 22KB + 본 문서 8KB + supervision 4KB — 이 예산 수치의 진실 원천은 본 문서). 대형/저빈도 문서는 반드시 `paths` 를 달아 조건부화한다.
+> ⚠️ **상시 로딩 예산**: `paths` 없는 rules 총량은 **~35KB 이내** 유지 (2026-12-09 실측 36.0KB: rules/memory 22.5KB + 본 문서 8.9KB + supervision 4.6KB — 예산에 닿은 상태라 다음 추가 전에 정리 필요. 이 예산 수치의 진실 원천은 본 문서). 대형/저빈도 문서는 반드시 `paths` 를 달아 조건부화한다.
 
 ## 수동 로딩 (자동 로딩 밖 — 직접 읽어야 함)
 
@@ -50,7 +50,7 @@ Claude Code 가 네이티브로 자동 로딩하는 것:
 | **rules 작성/수정** (`rules/tech/*` 또는 `rules/workflow/*`) | `rules-guide.md` + `tech-knowledge.md` | 수정 대상이 기존 파일이면 해당 파일 |
 | **에이전트 작성/수정** (`agents/*`) | `agent-guide.md` + `agent-memory.md` | 수정 대상이 기존 에이전트면 해당 파일 |
 | **.claude 폴더 구조 변경** (새 문서/폴더 추가, 이동, 정리) | `folder-structure.md` | 작업 종류에 따라 `rules-guide.md` / `agent-guide.md` 등 |
-| **.claude 검토/감사** ("검토해줘", "전체 점검", `/ReviewClaudeConfig`) | `commands/ReviewClaudeConfig.md` | 커맨드 본문 § 1단계에서 6개 사전 컨텍스트 가이드 Read 명시 |
+| **.claude 검토/감사** ("검토해줘", "전체 점검", `/review-claude-config`) | `commands/review-claude-config.md` | 커맨드 본문 § 1단계에서 6개 사전 컨텍스트 가이드 Read 명시 |
 
 > **사용자 메모리(`rules/memory/`)와 본 문서는 자동 로딩되므로 별도 절차 불필요**. 메모리 정책은 [MEMORY.md](../memory/MEMORY.md) 참조.
 
@@ -60,7 +60,7 @@ Claude Code 가 네이티브로 자동 로딩하는 것:
 
 - 세션 시작 후 첫 작업 요청 시, 위 매트릭스의 수동 로딩 대상을 아직 읽지 않았으면 **먼저 읽고 나서 작업을 시작**한다
 - 사용자가 "규칙 로딩해", ".claude 읽고 와" 등을 요청하면 즉시 전체 로딩을 수행한다
-- 메모리 자동 주입이 의심될 때만 `/InitLoad` (로딩 상태 점검 커맨드) 호출
+- 메모리 자동 주입이 의심되면 `.claude/rules/memory/*.md` 글롭과 현재 컨텍스트를 대조해 빠진 파일만 Read
 
 ---
 
@@ -75,7 +75,7 @@ Claude Code 가 네이티브로 자동 로딩하는 것:
 | `agent-guide.md` 미로딩 (에이전트 작성 시) | 에이전트 통일 패턴 위반 (frontmatter 폐지 키 사용, 진입 절차 중복 명시 등) |
 | `folder-structure.md` 미로딩 (.claude 구조 변경 시) | 폴더 정체성 위반 (가이드를 templates/ 에, 빈 골격을 rules/ 에 등) |
 
-> 메모리는 자동 로딩되므로 미로딩 문제가 원천 차단됨 (자동 주입 실패 의심 시 `/InitLoad` 로 점검).
+> 메모리는 자동 로딩되므로 미로딩 문제가 원천 차단됨 (자동 주입 실패가 의심되면 위 "로딩 확인 원칙"대로 빠진 파일만 Read).
 
 ---
 
@@ -89,6 +89,7 @@ Claude Code 가 네이티브로 자동 로딩하는 것:
 
 1. **메모리 확인** — `.claude/rules/memory/*` 는 자동 로딩됨. 서브 에이전트 환경에서 주입이 안 된 경우에만 일괄 Read.
 2. **기술 룰 로딩** — `CLAUDE.md` 의 기술 스택 보고 해당 `.claude/rules/tech/{tech}.md` Read (코드 파일을 아직 안 건드린 시점에는 조건부 자동 로딩이 발동하지 않으므로).
+   - **해당 기술 스택의 rules/tech/{tech}.md 가 없는 경우** (이 규칙의 진실 원천 — 에이전트·커맨드는 여기를 참조): 작업을 시작하기 전에 사용자에게 생성을 먼저 제안한다. 동의하면 [`rules-guide.md`](rules-guide.md) 의 작성 원칙 · 템플릿 구조 · 품질 체크리스트를 따라 시니어 수준 규칙 파일(언어 + 프레임워크 + 실전 패턴)을 생성한 뒤 작업을 진행한다.
 3. **작업 유형별 추가 로딩** — 위 "작업 유형별 로딩 대상" 표 참조하여 필요한 것만.
 4. (해당 시) **에이전트 자기 메모리 Read** — `.claude/agent-memory/{에이전트명}/MEMORY.md` (있는 경우).
 5. 위 절차가 완료된 후에야 본 에이전트의 작업 절차로 진입.

@@ -8,43 +8,70 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+const USAGE = 'usage: node web.mjs --recipe r.json --case X --out dir [--keep-open] [--headed] [--var k=v ...]';
+function argError(msg) { console.error(`인자 오류: ${msg}`); console.error(USAGE); process.exit(2); }
+
 const argv = process.argv.slice(2);
 const opt = { vars: {} };
+const needValue = (i, name) => { const v = argv[i]; if (v === undefined || v.startsWith('--')) argError(`${name} 에 값이 없다`); return v; };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
-  if (a === '--recipe') opt.recipe = argv[++i];
-  else if (a === '--case') opt.caseName = argv[++i];
-  else if (a === '--out') opt.out = argv[++i];
+  if (a === '--recipe') opt.recipe = needValue(++i, a);
+  else if (a === '--case') opt.caseName = needValue(++i, a);
+  else if (a === '--out') opt.out = needValue(++i, a);
   else if (a === '--keep-open') opt.keepOpen = true;
   else if (a === '--headed') opt.headed = true;
-  else if (a === '--var') { const kv = argv[++i]; const k = kv.indexOf('='); opt.vars[kv.slice(0, k)] = kv.slice(k + 1); }
+  else if (a === '--var') {
+    const kv = needValue(++i, a); const k = kv.indexOf('=');
+    if (k <= 0) argError(`--var 는 이름=값 형식이어야 한다: ${kv}`);
+    opt.vars[kv.slice(0, k)] = kv.slice(k + 1);
+  }
+  else argError(`모르는 옵션: ${a}`);
 }
-if (!opt.recipe || !opt.out) { console.error('usage: node web.mjs --recipe r.json --case X --out dir'); process.exit(2); }
+if (!opt.recipe || !opt.out) argError('--recipe 와 --out 은 필수다');
 opt.caseName ??= 'default';
-fs.mkdirSync(opt.out, { recursive: true });
 
-const recipe = JSON.parse(fs.readFileSync(opt.recipe, 'utf8').replace(/^\uFEFF/, ''));
+let recipe;
+try { recipe = JSON.parse(fs.readFileSync(opt.recipe, 'utf8').replace(/^\uFEFF/, '')); }
+catch (e) { argError(`레시피를 읽지 못함: ${opt.recipe} (${e.code ?? e.name})`); }
+if (!Array.isArray(recipe?.steps)) argError(`레시피에 steps 배열이 없다: ${opt.recipe}`);
+fs.mkdirSync(opt.out, { recursive: true });
 const result = { case: opt.caseName, recipe: path.resolve(opt.recipe), pid: null, started: new Date().toISOString(), windows: {}, shots: [], console: [], log: [], error: null };
 const log = (m) => { result.log.push(m); console.log(m); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 프로세스 환경변수에 없으면 사용자 환경변수(레지스트리)를 읽는다 — desktop.ps1 과 같은 순서.
+// 사용자가 직접 넣은 비밀번호를 Claude Code 재시작 없이 쓰게 한다. 값은 파이프로만 받고 출력하지 않는다.
+const userEnvCache = new Map();
+function userEnv(n) {
+  if (process.platform !== 'win32') return undefined;
+  if (!userEnvCache.has(n)) {
+    const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command',
+      "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::Out.Write([Environment]::GetEnvironmentVariable($env:SCREEN_TEST_ENV_NAME, 'User'))"],
+      { env: { ...process.env, SCREEN_TEST_ENV_NAME: n }, encoding: 'utf8', windowsHide: true });
+    userEnvCache.set(n, r.status === 0 && r.stdout ? r.stdout : undefined);
+  }
+  return userEnvCache.get(n);
+}
 
 function expand(v) {
   if (typeof v !== 'string') return v;
   return v
     .replaceAll('${case}', opt.caseName)
     .replace(/\$\{var:([^}]+)\}/g, (_, n) => { if (!(n in opt.vars)) throw new Error(`변수 없음: var:${n}`); return opt.vars[n]; })
-    .replace(/\$\{env:([^}]+)\}/g, (_, n) => { if (!process.env[n]) throw new Error(`환경변수 없음: ${n} (값은 출력하지 않는다)`); return process.env[n]; });
+    .replace(/\$\{env:([^}]+)\}/g, (_, n) => { const e = process.env[n] || userEnv(n); if (!e) throw new Error(`환경변수 없음: ${n} (값은 출력하지 않는다)`); return e; });
 }
 
 function findBrowser() {
+  const roots = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean);
   const c = [
+    process.env.SCREEN_TEST_BROWSER,
     recipe.browser,
-    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    ...roots.map((r) => path.join(r, 'Microsoft', 'Edge', 'Application', 'msedge.exe')),
+    ...roots.map((r) => path.join(r, 'Google', 'Chrome', 'Application', 'chrome.exe')),
   ].filter(Boolean);
   const f = c.find((p) => fs.existsSync(p));
-  if (!f) throw new Error('Edge/Chrome 을 찾지 못함 (recipe.browser 로 지정)');
+  if (!f) throw new Error('Edge/Chrome 을 찾지 못함 (recipe.browser 또는 환경변수 SCREEN_TEST_BROWSER 로 지정)');
   return f;
 }
 
@@ -114,8 +141,11 @@ try {
         const url = expand(s.url);
         await cdp('Page.navigate', { url });
         const end = Date.now() + (s.timeout ?? 30) * 1000;
-        while (Date.now() < end && (await evaluate('document.readyState').catch(() => '')) !== 'complete') await sleep(200);
-        log(`[${n}] goto ${s.logUrl === false ? '(비공개)' : url}`);
+        let ready = false;
+        while (!(ready = (await evaluate('document.readyState').catch(() => '')) === 'complete') && Date.now() < end) await sleep(200);
+        const shown = s.logUrl === false ? '(비공개)' : url;
+        if (!ready && !s.optional) throw new Error(`페이지 로드가 끝나지 않음(readyState≠complete): ${shown}`);
+        log(`[${n}] goto ${shown}${ready ? '' : ' → 로드 미완료 (optional)'}`);
         break;
       }
       case 'wait': {
@@ -186,6 +216,12 @@ try {
   result.error = e.message;
   log(`오류: ${e.message}`);
 } finally {
+  if (opt.keepOpen) {
+    // 같이 보기 모드는 프로필(로그인 쿠키 포함)을 남긴다 — 브라우저를 닫은 뒤 지울 수 있게 경로와 명령을 알린다
+    result.profile = profile;
+    log(`임시 프로필 남김: ${profile}`);
+    log(`브라우저를 닫은 뒤 지우기: Remove-Item -LiteralPath '${profile.replaceAll("'", "''")}' -Recurse -Force`);
+  }
   fs.writeFileSync(path.join(opt.out, 'result.json'), JSON.stringify(result, null, 2), 'utf8');
   if (!opt.keepOpen) {
     try { ws?.close(); } catch {}

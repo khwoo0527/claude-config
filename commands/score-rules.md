@@ -1,3 +1,7 @@
+---
+summary: rules/tech 문서 객관 채점
+---
+
 rules/tech/{tech}.md 를 객관적으로 채점하는 커맨드 — 기계 실측 + 독립 채점 에이전트 + README 반영까지 한 절차로.
 
 > **왜 필요한가**: 작성자 자신이 채점하면 매몰 편향으로 점수가 왜곡된다.
@@ -68,7 +72,7 @@ Agent(general-purpose) prompt 표준:
 
 - rules/tech/{tech}.md **신규 작성 직후** (배포 판정 — 60점 미만이면 배포 금지)
 - **대폭 수정 후** (섹션 추가/재작성 수준)
-- 정기: `/ReviewClaudeConfig` 전체 점검 시 점수 스테일 여부 확인
+- 정기: `/review-claude-config` 전체 점검 시 점수 스테일 여부 확인
 
 > 소소한 노하우 1~2줄 누적(tech-knowledge 정책)은 재채점 불필요 — 대폭 수정만 트리거.
 

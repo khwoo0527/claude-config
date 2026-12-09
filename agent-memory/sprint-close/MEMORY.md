@@ -1,4 +1,4 @@
-# Sprint Review — 작업 컨텍스트 캐시
+# Sprint Close — 작업 컨텍스트 캐시
 
 > 이 파일의 용도/기록 시점/형식은 [`agent-memory 정책`](../../rules/workflow/agent-memory.md) 을 따른다.
 >

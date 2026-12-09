@@ -66,9 +66,8 @@ graph TD
     B -->|phase-planner| C["📐 Phase 계획"]
     C -->|sprint-planner| D["📝 Sprint 계획"]
     D -->|/sprint-dev| E["🔨 Sprint 구현"]
-    E -->|sprint-close| F["📦 Sprint 마무리"]
-    F -->|sprint-review| G["🔍 코드 리뷰"]
-    G -->|deploy-prod| H["🚀 배포 준비"]
+    E -->|sprint-close| F["🔍 리뷰 + 📦 마무리"]
+    F -->|deploy-prod| H["🚀 배포 준비"]
     H -.->|다음 Sprint| D
 ```
 
@@ -78,10 +77,9 @@ graph TD
 | 1 | `prd-to-roadmap` | ROADMAP.md |
 | 2 | `phase-planner` | docs/phase/phase{N}.md |
 | 3 | `sprint-planner` | docs/sprint/sprint{N}.md |
-| 4 | `/sprint-dev {N}` | 구현 코드 + 커밋 |
-| 5 | `sprint-close` | develop PR + 문서 정리 |
-| 6 | `sprint-review` | 코드 리뷰 + 검증 결과 |
-| 7 | `deploy-prod` | 릴리즈 빌드 + 배포 준비 |
+| 4 | `/sprint-dev {N}` | 구현 코드 (커밋 안 함) |
+| 5 | `sprint-close` | 코드 리뷰 + 검증 결과 + 문서 정리 + 커밋 1개 + 통합 브랜치 PR |
+| 6 | `deploy-prod` | 릴리즈 빌드 + 배포 준비 |
 
 ---
 
@@ -92,7 +90,7 @@ graph TD
 │
 ├── 📄 README.md                     이 파일
 ├── ⚙️ settings.json                 Claude Code 권한 설정 (공유)
-├── ⚙️ settings.local.json           로컬 전용 설정 (환경별, git 제외)
+├── ⚙️ settings.local.json           로컬 전용 설정 (환경별 — 프로젝트 간 동기화 제외)
 │
 ├── 📏 rules/                        규칙 라이브러리 (Claude Code 자동 로딩 — paths 없으면 상시, 있으면 조건부)
 │   ├── memory/                        사용자 선호 (범용, 매 세션 자동 로딩)
@@ -123,37 +121,39 @@ graph TD
 │       ├── design-catalog.md            디자인 추천 매트릭스
 │       └── {brand}.md                   브랜드별 디자인 시스템 (Google Stitch 형식)
 │
+├── 🧰 scripts/                      보조 스크립트 (직접 실행)
+│   └── skills.py                      설치된 스킬·커맨드 이름 + 한 줄 요약 표 (`--install` 후 `skill` 로 실행)
+│
 ├── 🤖 agents/                       자동화 에이전트
 │   ├── project-init.md                새 프로젝트 초기 설정
 │   ├── prd-to-roadmap.md              PRD → ROADMAP 변환
 │   ├── phase-planner.md               Phase 상세 계획
 │   ├── sprint-planner.md              Sprint 실행 명세서
-│   ├── sprint-close.md                Sprint 마무리 (PR + 문서)
-│   ├── sprint-review.md               코드 리뷰 + 검증
+│   ├── sprint-close.md                Sprint 리뷰 + 마무리 (코드 리뷰 · 검증 · 문서 · 커밋 · PR)
 │   ├── hotfix-close.md                Hotfix 마무리
 │   ├── deploy-prod.md                 배포 준비
 │   └── notion-writer.md               Notion 페이지 작성/갱신 (외부 서비스 표준 예시)
 │
 ├── ⌨️ commands/                      사용자 실행 커맨드
 │   ├── drive.md                       /drive — 목표 한 줄 → 상태 진단 → 단계 자동 체이닝 (지시자 모드)
-│   ├── InitLoad.md                    /InitLoad — 로딩 상태 점검 (메모리는 자동 로딩됨)
 │   ├── sprint-dev.md                  /sprint-dev {N} — sprint{N}.md 기반 Task 구현
 │   ├── design-review.md               /design-review — DESIGN.md 풀 파워 검증
-│   ├── ScoreRules.md                  /ScoreRules — rules/tech 객관 채점 (기계 실측 + 독립 에이전트)
-│   ├── UpdateReadme.md                /UpdateReadme — README 동기화
-│   ├── SyncClaudeConfig.md            /SyncClaudeConfig — claude-config 양방향 동기화
-│   └── ReviewClaudeConfig.md          /ReviewClaudeConfig — .claude 폴더 전체 검토 (4축 점검)
+│   ├── score-rules.md                 /score-rules — rules/tech 객관 채점 (기계 실측 + 독립 에이전트)
+│   ├── update-readme.md               /update-readme — README 동기화
+│   ├── sync-claude-config.md          /sync-claude-config — claude-config 양방향 동기화
+│   └── review-claude-config.md        /review-claude-config — .claude 폴더 전체 검토 (4축 점검)
 │
 ├── 🛠️ skills/                       자체 제작 스킬 (Skill 도구로 로드)
-│   ├── simplify/SKILL.md              커밋 전 코드 정리 (동작 보존)
-│   └── verification-before-completion/SKILL.md  완료 선언 전 실증 검증
+│   ├── simplify/SKILL.md              Task 단위 코드 정리 (동작 보존 — sprint-dev 가 Task 마다 호출)
+│   ├── verification-before-completion/SKILL.md  완료 선언 전 실증 검증
+│   └── khw_*/                         개인 작업 스킬 (원인 추적 · 설계 · 인계 · 검증 등 — 마스터에 있고 /sync-claude-config 로 복사. 목록은 `python .claude/scripts/skills.py`)
 │
 └── 💾 agent-memory/                  에이전트 메모리 (프로젝트 종속)
     ├── notion-writer/MEMORY.md        ⚠️ 새 프로젝트 시 리셋
     ├── phase-planner/MEMORY.md
     ├── prd-to-roadmap/MEMORY.md
-    ├── sprint-planner/MEMORY.md
-    └── sprint-review/MEMORY.md
+    ├── sprint-close/MEMORY.md
+    └── sprint-planner/MEMORY.md
 ```
 
 > **`rules/memory/` vs `agent-memory/`**
@@ -208,10 +208,10 @@ graph TD
 
 | 기술 스택 | 파일 | 점수 (2026-07-03 실측 재평가) |
 |----------|------|:----:|
-| TypeScript | [typescript.md](rules/tech/typescript.md) | **76 (Level 3)** — 2026-07-03 전면 보강 + /ScoreRules 독립 채점 2회 |
-| React Native + Expo | [react-native.md](rules/tech/react-native.md) | **83 (Level 3 상위)** — 2026-07-03 전면 개편 (New Architecture/React Compiler/deprecated 청소) + /ScoreRules 독립 채점 |
-| Supabase | [supabase.md](rules/tech/supabase.md) | **75 (Level 3)** — 2026-07-03 최신화(신 API 키/Deno.serve/initplan) + /ScoreRules 독립 채점 3회 |
-| C# | [csharp.md](rules/tech/csharp.md) | **86 (Level 3 최상위 — L4 게이트 전 통과, 총점 4점 미달)** — 2026-07-03 .NET 10/C# 14 현대화 + /ScoreRules 독립 채점 2회 |
+| TypeScript | [typescript.md](rules/tech/typescript.md) | **76 (Level 3)** — 2026-07-03 전면 보강 + /score-rules 독립 채점 2회 |
+| React Native + Expo | [react-native.md](rules/tech/react-native.md) | **83 (Level 3 상위)** — 2026-07-03 전면 개편 (New Architecture/React Compiler/deprecated 청소) + /score-rules 독립 채점 |
+| Supabase | [supabase.md](rules/tech/supabase.md) | **75 (Level 3)** — 2026-07-03 최신화(신 API 키/Deno.serve/initplan) + /score-rules 독립 채점 3회 |
+| C# | [csharp.md](rules/tech/csharp.md) | **86 (Level 3 최상위 — L4 게이트 전 통과, 총점 4점 미달)** — 2026-07-03 .NET 10/C# 14 현대화 + /score-rules 독립 채점 2회 |
 
 > 점수는 [rules-guide.md](rules/workflow/rules-guide.md)의 품질 평가 체계 기준 (Level 2: 60~74 배포 최소선 / Level 3: 75~89 권장 / Level 4: 90~100)
 > 프로젝트 진행하면서 점진적으로 개선됩니다.
@@ -237,9 +237,8 @@ graph TD
 | **prd-to-roadmap** | PRD 분석 → ROADMAP.md 생성 | PRD 작성 완료 |
 | **phase-planner** | Phase 상세 계획 + 전문가 병렬 리뷰 | 대규모 기능 계획 |
 | **sprint-planner** | Sprint 실행 명세서 생성 | Sprint 시작 전 |
-| **sprint-close** | ROADMAP 업데이트 + PR 생성 + 문서 정리 | Sprint 구현 완료 |
-| **sprint-review** | 2계층 코드 리뷰 + 빌드 검증 | PR 리뷰 시 |
-| **hotfix-close** | Hotfix PR + 경량 리뷰 + deploy.md 기록 | Hotfix 완료 |
+| **sprint-close** | 2계층 코드 리뷰 + 빌드 검증 → ROADMAP · 문서 정리 → 커밋 1개 + PR 생성 | Sprint 구현 완료 |
+| **hotfix-close** | 경량 리뷰 + 빌드 검증 + deploy.md 기록 → (승인 후) 커밋 · PR | Hotfix 완료 |
 | **deploy-prod** | 릴리즈 빌드 + 배포 가이드 + 릴리즈 노트 | QA 통과 후 |
 | **notion-writer** | Notion 페이지 작성/갱신 (외부 서비스 위치 정의 패턴 표준 예시) | 문서 정리/Notion 업데이트 |
 
@@ -248,13 +247,12 @@ graph TD
 | 커맨드 | 용도 |
 |--------|------|
 | `/drive {목표}` | 지시자 모드 진입점 — 상태 진단 → 필요한 단계(PRD→ROADMAP→Sprint→구현)를 감독 레벨 게이트로 자동 체이닝 |
-| `/InitLoad` | 컨텍스트 로딩 상태 점검 (메모리/세션 절차는 rules 자동 로딩 — 주입 의심 시만 사용) |
 | `/sprint-dev {N}` | sprint{N}.md를 읽고 Task별로 구현 실행 |
 | `/design-review` | DESIGN.md 풀 파워 검증 (브랜드 카탈로그 비교) |
-| `/ScoreRules {tech}` | rules/tech 객관 채점 — 기계 실측 + 독립 에이전트 + README 반영 (신규/대폭 수정 시 필수) |
-| `/UpdateReadme` | README 동기화 (변경 사항 일괄 반영) |
-| `/SyncClaudeConfig` | claude-config 마스터 ↔ 다른 프로젝트 양방향 동기화 |
-| `/ReviewClaudeConfig` | `.claude/` 폴더 전체 검토 (정책 vs 본문 / SSOT / 페이퍼워크 / 진입 경로 4축 점검) |
+| `/score-rules {tech}` | rules/tech 객관 채점 — 기계 실측 + 독립 에이전트 + README 반영 (신규/대폭 수정 시 필수) |
+| `/update-readme` | README 동기화 (변경 사항 일괄 반영) |
+| `/sync-claude-config` | claude-config 마스터 ↔ 다른 프로젝트 양방향 동기화 |
+| `/review-claude-config` | `.claude/` 폴더 전체 검토 (정책 vs 본문 / SSOT / 페이퍼워크 / 진입 경로 4축 점검) |
 
 ---
 

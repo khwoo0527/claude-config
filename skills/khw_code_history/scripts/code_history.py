@@ -1,20 +1,21 @@
 # -*- coding: utf-8 -*-
-"""코드 변경 경위 조사 — 파일(또는 라인 범위·함수·문자열)의 커밋 이력 + Redmine 이슈 제목을 시간순 표로.
+"""코드 변경 경위 조사 — 파일(또는 라인 범위·함수·문자열)의 커밋 이력 + (있으면) GitHub 이슈·PR 제목을 시간순 표로.
 
 사용:
   python code_history.py <파일> [--lines 120,160 | --func 함수명 | --pick "문자열"]
-                         [--rev 브랜치·커밋] [--max 30] [--repo 저장소] [--out 결과.md]
+                         [--rev 브랜치·커밋] [--max 30] [--repo 저장소] [--out 결과.md] [--no-issues]
 
   --func   Delphi(.pas .dpr .inc)·C 계열(.cs .cpp .h ...) 함수 범위를 스크립트가 계산해 -L 시작,끝 으로 넘긴다.
            찾은 범위는 결과 머리에 적힌다(오버로드는 범위 여러 개).
   --pick   문자열이 추가·삭제된 커밋(git log -S). <파일> 자리에 폴더를 줘도 된다.
   --rev    체크아웃을 바꾸지 않고 다른 브랜치·커밋 기준으로 조회(기본 HEAD).
 
-종료 코드: 0 정상 · 1 git 오류·함수 못 찾음 · 2 이력 0건 또는 그 리비전에 경로 없음
-환경변수: REDMINE_URL, REDMINE_API_KEY (없으면 이슈 제목 조회 생략)
-읽기만 한다 — git·Redmine 어디에도 쓰지 않는다.
+종료 코드: 0 정상 · 1 git 오류·함수 못 찾음·인자 오류·지원 안 하는 --func 대상 · 2 이력 0건 또는 그 리비전에 경로 없음
+이슈: 커밋 메시지의 `#번호` 를 이슈·PR 번호로 본다. GitHub CLI(`gh`)가 있고 로그인돼 있으면 제목·상태·마일스톤을 조회하고,
+      없거나 실패하면 번호만 남긴다. --no-issues 는 조회를 건너뛴다.
+읽기만 한다 — git·GitHub 어디에도 쓰지 않는다.
 """
-import argparse, json, os, re, subprocess, sys, urllib.request
+import argparse, json, re, shutil, subprocess, sys
 from pathlib import Path
 
 for s in (sys.stdout, sys.stderr):
@@ -25,6 +26,8 @@ for s in (sys.stdout, sys.stderr):
 
 MARK = "\x1dCOMMIT\x1d"
 PAS_EXT = (".pas", ".dpr", ".inc")
+C_EXT = (".cs", ".c", ".cc", ".cpp", ".cxx", ".c++", ".h", ".hh", ".hpp", ".hxx", ".java", ".js", ".jsx", ".ts", ".tsx",
+         ".go", ".kt", ".kts", ".swift", ".scala", ".rs", ".php", ".m", ".mm", ".dart")
 PAS_HEAD = r"(?:class\s+)?(?:procedure|function|constructor|destructor)\b"
 C_SKIP = {"return", "await", "throw", "new", "else", "yield", "case", "goto", "using"}
 
@@ -238,19 +241,28 @@ def block_end(lines, e, pos):
         e, pos = e + 1, 0
 
 
-def redmine_subject(num, cache):
+def issue_subject(repo, num, cache):
+    """GitHub 이슈·PR 제목 조회. gh 가 없거나 한 번 실패하면 이후 조회를 건너뛴다(None)."""
     if num in cache:
         return cache[num]
-    url, key = os.environ.get("REDMINE_URL"), os.environ.get("REDMINE_API_KEY")
-    if not url or not key:
-        cache[num] = None
+    if cache.get("off") or not shutil.which("gh"):
+        cache["off"] = True
         return None
     try:
-        req = urllib.request.Request(f"{url.rstrip('/')}/issues/{num}.json", headers={"X-Redmine-API-Key": key})
-        d = json.load(urllib.request.urlopen(req, timeout=20))["issue"]
-        cache[num] = (d["subject"], d["status"]["name"], (d.get("fixed_version") or {}).get("name", ""))
-    except Exception as e:
-        cache[num] = ("(조회 실패: %s)" % type(e).__name__, "", "")
+        r = subprocess.run(["gh", "api", f"repos/{{owner}}/{{repo}}/issues/{num}"], cwd=repo, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=20)
+        if r.returncode != 0:
+            if "404" in r.stderr or "Not Found" in r.stdout:
+                cache[num] = ("(해당 번호 없음)", "", "")
+                return cache[num]
+            cache["off"] = True
+            return None
+        d = json.loads(r.stdout)
+        kind = "PR" if d.get("pull_request") else ""
+        cache[num] = (d.get("title", ""), " ".join(x for x in (kind, d.get("state", "")) if x), (d.get("milestone") or {}).get("title", ""))
+    except Exception:
+        cache["off"] = True
+        return None
     return cache[num]
 
 
@@ -268,6 +280,14 @@ def main():
     ap.add_argument("--max", type=int, default=30)
     ap.add_argument("--repo")
     ap.add_argument("--out")
+    ap.add_argument("--no-issues", action="store_true", help="이슈·PR 제목 조회를 건너뛴다")
+
+    def arg_error(msg):  # argparse 기본은 2 라서 "이력 0건"(2)과 구분되지 않는다
+        ap.print_usage(sys.stderr)
+        print(f"{ap.prog}: error: {msg}", file=sys.stderr)
+        sys.exit(1)
+
+    ap.error = arg_error
     a = ap.parse_args()
     if sum(bool(x) for x in (a.lines, a.func, a.pick)) > 1:
         raise SystemExit("--lines · --func · --pick 은 하나만 쓴다")
@@ -276,22 +296,31 @@ def main():
     if not f.is_absolute() and a.repo:
         f = Path(a.repo) / f
     f = f.resolve()
-    start = Path(a.repo).resolve() if a.repo else f.parent
+    # 폴더(저장소 루트 포함)를 주면 그 폴더에서 저장소를 찾는다 — 부모로 올라가면 루트의 부모는 저장소 밖이다
+    start = Path(a.repo).resolve() if a.repo else (f if f.is_dir() else f.parent)
     while not start.exists() and start != start.parent:
         start = start.parent
     repo = Path(git(start, "rev-parse", "--show-toplevel").strip()).resolve()
-    rel = f.relative_to(repo).as_posix()
+    try:
+        rel = f.relative_to(repo).as_posix()
+    except ValueError:
+        raise SystemExit(f"`{f}` 은 저장소 `{repo}` 밖이다 — --repo 를 확인한다")
 
     if run_git(repo, "rev-parse", "--verify", "--quiet", a.rev + "^{commit}").returncode != 0:
         raise SystemExit(f"git 실패: 리비전 `{a.rev}` 을 찾을 수 없다")
-    if run_git(repo, "cat-file", "-e", f"{a.rev}:{rel}").returncode != 0:
-        print(f"경고: `{a.rev}` 에 `{rel}` 이 없다 — 다른 브랜치 파일이면 --rev <브랜치> 로 지정한다", file=sys.stderr)
+    # 저장소 루트는 rel 이 "." 인데 `rev:.` 은 git 이 받지 않는다 — 루트 트리는 `rev:` 로 확인한다(log 의 `-- .` 은 저장소 전체)
+    if run_git(repo, "cat-file", "-e", f"{a.rev}:{'' if rel == '.' else rel}").returncode != 0:
+        hint = ("작업 트리에는 있다 · 아직 커밋하지 않은 새 파일이면 이력이 없다 · 다른 리비전을 보려던 것이면 --rev 를 확인한다"
+                if f.exists() else "다른 브랜치 파일이면 --rev <브랜치> 로 지정한다")
+        print(f"경고: `{a.rev}` 에 `{rel}` 이 없다 — {hint}", file=sys.stderr)
         raise SystemExit(2)
 
     fmt = f"--format={MARK}%H%x1f%ad%x1f%an%x1f%P%x1f%s%x1f%b%x1e"
     common = ["--date=short", fmt, f"-n{a.max + 1}"]
     note = ""
     if a.func:
+        if not rel.lower().endswith(PAS_EXT + C_EXT):
+            raise SystemExit(f"--func 는 Delphi·C 계열(중괄호) 파일만 지원한다 — `{rel}` 은 --lines 로 범위를 준다")
         lines = split_lines(decode(run_git(repo, "show", f"{a.rev}:{rel}").stdout))
         ranges = (pascal_ranges if rel.lower().endswith(PAS_EXT) else c_ranges)(lines, a.func)
         if not ranges:
@@ -317,8 +346,8 @@ def main():
         if h in seen:
             continue
         seen.add(h)
-        main_nums = sorted(set(re.findall(r"#(\d{6})", subj)))
-        body_nums = [n for n in sorted(set(re.findall(r"#(\d{6})", body))) if n not in main_nums]
+        main_nums = sorted(set(re.findall(r"(?<![\w&])#(\d{1,7})(?![\w])", subj)), key=int)
+        body_nums = [n for n in sorted(set(re.findall(r"(?<![\w&])#(\d{1,7})(?![\w])", body)), key=int) if n not in main_nums]
         rows.append((date, h[:10], author, subj, len(parents.split()) > 1, main_nums, body_nums))
     truncated = len(rows) > a.max
     rows = rows[: a.max]
@@ -327,18 +356,18 @@ def main():
         print(f"경고: `{a.rev}` 기준 `{scope}` 이력 0건", file=sys.stderr)
         raise SystemExit(2)
 
-    cache, table = {}, []
+    cache, table = ({"off": True} if a.no_issues else {}), []
     for date, h, author, subj, merge, main_nums, body_nums in reversed(rows):
         title = ("(병합) " if merge else "") + cell(subj)
         if not main_nums and not body_nums:
             table.append(f"| {date} | `{h}` | {cell(author)} | 이슈 없음 | | | {title} |")
             continue
         for n, tag in [(n, "") for n in main_nums] + [(n, " (본문 언급)") for n in body_nums]:
-            info = redmine_subject(n, cache)
+            info = issue_subject(repo, n, cache)
             if info:
                 rt, st = cell(info[0]), " · ".join(cell(x) for x in info[1:] if x)
             else:
-                rt, st = "(REDMINE 환경변수 없음)", ""
+                rt, st = "(조회 안 함)", ""
             table.append(f"| {date} | `{h}` | {cell(author)} | #{n}{tag} | {rt} | {st} | {title} |")
 
     out = [f"# 변경 경위 — `{scope}`", "",
@@ -347,7 +376,7 @@ def main():
         out.append(note)
     if truncated:
         out.append(f"**잘림**: 더 오래된 이력이 있다 — 처음 들어간 커밋을 보려면 `--max` 를 {a.max} 보다 늘린다")
-    out += ["", "| 일시 | 커밋 | 작성자 | 이슈 | Redmine 제목 (원문) | 상태·버전 | 커밋 제목 |", "|---|---|---|---|---|---|---|"]
+    out += ["", "| 일시 | 커밋 | 작성자 | 이슈 | 이슈 제목 (원문) | 상태·버전 | 커밋 제목 |", "|---|---|---|---|---|---|---|"]
     text = "\n".join(out + table) + "\n"
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")

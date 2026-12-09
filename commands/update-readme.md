@@ -1,3 +1,7 @@
+---
+summary: .claude README를 현재 구조와 동기화
+---
+
 `.claude/` 범용화 폴더에 큰 변경(에이전트/커맨드/기술 스택 추가·삭제, 구조 변경 등)이 있을 때 README.md 를 현재 상태와 동기화하는 커맨드.
 
 > **왜 필요한가**: README.md 는 외부 노출용 문서로 시스템 동작에서 분리되어 있다 (의도적 결합 끊음).
@@ -6,7 +10,7 @@
 
 ## 인수
 
-`$ARGUMENTS`: 사용하지 않음 (인수 없이 호출 — `/UpdateReadme`).
+`$ARGUMENTS`: 사용하지 않음 (인수 없이 호출 — `/update-readme`).
 
 ## 실행 절차
 
@@ -19,8 +23,8 @@
 | 영역 | 수집 방법 | 추출 정보 |
 |------|----------|-----------|
 | 에이전트 | `agents/*.md` 글롭 | 파일명 + frontmatter `description` 첫 문장 |
-| 커맨드 | `commands/*.md` 글롭 | 파일명 + 본문 첫 줄 (요약 설명) |
-| 기술 규칙 | `rules/tech/*.md` 글롭 | 파일명 + `/ScoreRules` 객관 채점 점수 (있는 경우) |
+| 커맨드 | `commands/*.md` 글롭 | 파일명 + frontmatter `summary:` (없으면 본문 첫 줄) |
+| 기술 규칙 | `rules/tech/*.md` 글롭 | 파일명 + `/score-rules` 객관 채점 점수 (있는 경우) |
 | 워크플로우 규칙 | `rules/workflow/*.md` 글롭 | 파일명 + 첫 헤더/요약 |
 | 메모리 | `rules/memory/*.md` 글롭 | 카테고리별 prefix 카운트 (`user_*`, `feedback_*` 등) |
 | 디자인 카탈로그 | `templates/designs/*.md` 글롭 | 파일 수 (브랜드 카운트) |
@@ -51,8 +55,8 @@
 
 🔴 불일치/누락:
 - 에이전트 표: README 9개, 실제 9개 — OK
-- 커맨드 표: README 1개, 실제 3개 — InitLoad, UpdateReadme 누락
-- 기술 규칙: README csharp 40점, 실제 채점 결과 없음 — /ScoreRules 검증 필요
+- 커맨드 표: README 1개, 실제 3개 — score-rules, update-readme 누락
+- 기술 규칙: README csharp 40점, 실제 채점 결과 없음 — /score-rules 검증 필요
 - 폴더 구조 트리: memory 카운트 README 5개 / 실제 7개
 
 🟡 추가 검토 필요:
@@ -81,7 +85,7 @@
 - **호출 시점은 사용자 결정** — 평소 자동 동기화 없음, 큰 변경 누적 후 한 번 호출.
 - **항상 실측 기준** — README 가 정답이 아니라 폴더의 현재 상태가 정답. 차이가 있으면 README 를 폴더에 맞춤.
 - **외부 톤 보존** — 사용자가 다듬은 문장/마케팅 표현 함부로 다시 쓰지 않음. 카운트/리스트 같은 사실 정보만 갱신.
-- **점수 갱신은 신중** — `/ScoreRules` 객관 채점 결과가 있을 때만 반영. 추측 금지.
+- **점수 갱신은 신중** — `/score-rules` 객관 채점 결과가 있을 때만 반영. 추측 금지.
 
 ## 주의사항
 

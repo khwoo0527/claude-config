@@ -76,8 +76,9 @@ function Expand([object]$v) {
 function Prop($o, [string]$n, $def = $null) { $p = $o.PSObject.Properties[$n]; if ($p) { return $p.Value } else { return $def } }
 
 $result = [ordered]@{ case = $Case; recipe = (Resolve-Path $Recipe).Path; pid = $null; started = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'); windows = [ordered]@{}; shots = @(); log = @(); error = $null }
-$alias = @{}; $launchPid = 0
+$alias = @{}; $launchPid = 0; $launchTime = $null
 $procId = 0
+$pidStart = @{}   # pid → 잡을 때의 시작 시각. 종료 직전 다시 대조해 PID 재사용으로 남의 프로세스를 죽이지 않는다
 $secretSteps = @('settext')
 
 function Log([string]$m) { $script:result.log += $m; Write-Host $m }
@@ -119,26 +120,33 @@ try {
     $ncond = Prop $s 'ifNot'; if ($ncond -and $alias[$ncond]) { Log "[$n] $do 건너뜀 (ifNot $ncond 있음)"; continue }
     switch ($do) {
       'launch' {
-        $exe = Expand (Prop $s 'exe')
+        $exeRaw = Prop $s 'exe'; $argRaw = Prop $s 'args'
+        # exe·args 에 ${env:} 가 있으면 치환된 값(비밀일 수 있음)을 로그·result.json 에 남기지 않고 원래 틀만 남긴다
+        $envUsed = ("$exeRaw $argRaw") -match '\$\{env:'
+        $exe = Expand $exeRaw
+        $exeShown = if ($envUsed) { "$exeRaw (env 치환 값 비공개)" } else { $exe }
         $cwd = Expand (Prop $s 'cwd' (Split-Path $exe))
         $envObj = Prop $s 'env'
         if ($envObj) { foreach ($p in $envObj.PSObject.Properties) { $val = Expand $p.Value; if ($val -eq '') { Remove-Item "Env:$($p.Name)" -ErrorAction SilentlyContinue } else { Set-Item "Env:$($p.Name)" $val } } }
-        $argList = Prop $s 'args'
         $sp = @{ FilePath = $exe; WorkingDirectory = $cwd; PassThru = $true }
-        if ($argList) { $sp['ArgumentList'] = (Expand $argList) }
-        $p = Start-Process @sp
+        if ($argRaw) { $sp['ArgumentList'] = (Expand $argRaw) }
+        $launchTime = Get-Date
+        try { $p = Start-Process @sp }
+        catch { if ($envUsed) { throw "launch 실패: $exeShown ($($_.Exception.GetType().Name))" } else { throw } }
         $procId = $p.Id; $result.pid = $procId; $launchPid = $p.Id
-        Log "[$n] launch $exe pid=$procId"
+        try { $pidStart[$p.Id] = $p.StartTime } catch {}
+        Log "[$n] launch $exeShown pid=$procId"
       }
       'attach' {
-        $name = Expand (Prop $s 'process'); $t = [int](Prop $s 'timeout' 30); $since = (Get-Date).AddSeconds(-5)
+        if (-not $launchTime) { throw 'attach 는 launch 뒤에만 쓴다' }
+        $name = Expand (Prop $s 'process'); $t = [int](Prop $s 'timeout' 30); $since = $launchTime.AddSeconds(-1)
         $found = $null
         for ($i = 0; $i -lt $t * 2 -and -not $found; $i++) {
           $found = Get-Process -Name $name -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $since -and $_.Id -ne $launchPid } | Sort-Object StartTime -Descending | Select-Object -First 1
           if (-not $found) { Start-Sleep -Milliseconds 500 }
         }
         if (-not $found) { throw "attach 실패: $name" }
-        $procId = $found.Id; $result.pid = $procId; Log "[$n] attach $name pid=$procId"
+        $procId = $found.Id; $result.pid = $procId; $pidStart[$found.Id] = $found.StartTime; Log "[$n] attach $name pid=$procId"
       }
       'wait-window' {
         $pat = Expand (Prop $s 'match'); $as = Prop $s 'as'; $t = [double](Prop $s 'timeout' 30); $opt = [bool](Prop $s 'optional' $false)
@@ -184,7 +192,8 @@ try {
         $v = Prop $s 'path'; if ($null -ne $v) { $a['Path'] = (Expand $v) }
         $o = & $W -Do $map[$do] @a
         if ($do -eq 'gettext') { $as = Prop $s 'as'; if ($as) { $result.windows["text:$as"] = "$o" } }
-        if ($secretSteps -contains $do -or [bool](Prop $s 'secret' $false)) { Log "[$n] $do (값 비공개)" } else { Log "[$n] $do $o" }
+        $typed = $do -eq 'key' -and (Prop $s 'keys') -and (Prop $s 'keys') -notmatch '^(ENTER|TAB|ESC|UP|DOWN|LEFT|RIGHT|HOME|END|PGUP|PGDN|DEL|BACK|SPACE|F[1-9]|F1[0-2])$'
+        if ($secretSteps -contains $do -or $typed -or [bool](Prop $s 'secret' $false)) { Log "[$n] $do (값 비공개)" } else { Log "[$n] $do $o" }
       }
     }
   }
@@ -196,6 +205,10 @@ catch {
 finally {
   if (-not $KeepOpen) {
     foreach ($k in @($launchPid, $procId) | Where-Object { $_ } | Select-Object -Unique) {
+      $cur = Get-Process -Id $k -ErrorAction SilentlyContinue
+      if (-not $cur) { Log "종료 pid=$k (이미 끝남)"; continue }
+      $was = $pidStart[$k]; $now = $null; try { $now = $cur.StartTime } catch {}
+      if (-not $was -or -not $now -or $now -ne $was) { Log "종료 안 함 pid=$k (시작 시각이 잡을 때와 다르거나 확인 불가 · PID 재사용 가능성)"; continue }
       Stop-Process -Id $k -Force -ErrorAction SilentlyContinue
       Log "종료 pid=$k"
     }
@@ -205,3 +218,4 @@ finally {
   [IO.File]::WriteAllText((Join-Path $Out 'result.json'), $json, (New-Object Text.UTF8Encoding $false))
 }
 "CASE=$Case PID=$($result.pid) SHOTS=$(($result.shots | ForEach-Object { $_.name }) -join ',') ERROR=$($result.error)"
+if ($result.error) { exit 1 }

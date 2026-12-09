@@ -7,9 +7,11 @@ type: feedback
 규칙: 사용자가 작업 진입 시점에 위임 신호를 주면 그 작업 동안은 다음 모두 컨펌 없이 진행한다:
 - DB 작업 (TRUNCATE, ALTER, CREATE/DROP, INSERT/DELETE 등)
 - 파일 시스템 작업 (대량 이동/삭제, 권한 변경)
-- 빌드/배포 (msbuild, pg_dump, dotnet build 등)
+- 로컬 빌드 · 덤프 (msbuild, pg_dump, dotnet build 등)
 - 평소 "이거 해도 돼요?" 묻던 작업 전부
 - "옵션 A/B/C 중 어느 거?" 식의 작은 선택도 합리적 기본값으로 알아서 결정
+
+**예외 (위임 후에도 승인 유지)**: git push · 메인 브랜치 병합 · 실서버 배포 · 인증정보 설정 — `supervision.md` 불변 원칙 1.
 
 위임 신호 예시:
 - "권한 다 사용해도 좋아" / "권한 다 OK"

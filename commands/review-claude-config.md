@@ -1,13 +1,13 @@
-`.claude/` 범용화 폴더 전체를 검토 + 모순 점검 + 페이퍼워크 점검 + 진입 경로 점검하고, 발견 사항을 객관적으로 보고하는 커맨드.
+---
+summary: .claude 폴더 전체 검토·모순 점검
+---
 
-> **왜 필요한가**: `.claude/` 는 시간이 지나면서 정책-본문 모순, 페이퍼워크 누적, 진입 경로 누락, 단일 진실 원천 분산 등이 자연스럽게 쌓인다.
-> 작업 중 우연히 발견하면 표면 정정에 그치고, 발견 자체를 못 하면 같은 함정에 또 빠진다.
-> 이 커맨드는 **사용자 명시 호출** 시 한 번에 4축 객관 점검 + 보고 + 후속 단계 위임을 수행한다.
+`.claude/` 범용화 폴더 전체를 검토 + 모순 점검 + 페이퍼워크 점검 + 진입 경로 점검하고, 발견 사항을 객관적으로 보고하는 커맨드.
 
 > **다른 커맨드와 책임 분리**:
 > - **이 커맨드** = 검토 + 갱신 결정
-> - `/SyncClaudeConfig` = 검토/갱신 후 다른 프로젝트 전파
-> - `/UpdateReadme` = 검토/갱신 후 README 동기화
+> - `/sync-claude-config` = 검토/갱신 후 다른 프로젝트 전파
+> - `/update-readme` = 검토/갱신 후 README 동기화
 > 검토 결과로 갱신이 결정되면 본 커맨드가 갱신 자체는 처리 (또는 사용자 결정 후 처리). 동기화/README 갱신은 후속 두 커맨드로 명시 위임.
 
 ---
@@ -15,10 +15,10 @@
 ## 인수
 
 `$ARGUMENTS`:
-- **없음** (`/ReviewClaudeConfig`) — 전체 점검 (기본, 권장)
+- **없음** (`/review-claude-config`) — 전체 점검 (기본, 권장)
 - **`--scope=agents`** — 에이전트 영역만 한정
 - **`--scope=rules`** — rules/workflow + rules/tech 한정
-- **`--scope=memory`** — memory/ 한정
+- **`--scope=memory`** — rules/memory/ 한정
 - **`--scope=meta`** — README + folder-structure + 진입 경로 한정
 
 > 일상적으로는 인수 없이 호출. scope 옵션은 부분 수정 후 빠른 확인 시.
@@ -49,7 +49,7 @@
 1. **Sub-agent 호출** (general-purpose, 가능하면 background) — sub-agent 가 본 커맨드의 1~5단계를 그대로 실행하고 발견 사항 보고. Sub-agent prompt 표준:
    ```
    너는 .claude/ 폴더의 객관적 검토자다. 작성 컨텍스트는 모르고,
-   commands/ReviewClaudeConfig.md 의 실행 절차 (1~5단계) 를 그대로 따라
+   commands/review-claude-config.md 의 실행 절차 (1~5단계) 를 그대로 따라
    4축 점검 + 검토 체크리스트 + 객관 보고만 한다. 코드 수정 X.
    작업 디렉토리: <project>/.claude/
    ```
@@ -59,11 +59,6 @@
    - **의도 부합** (각 가이드/에이전트가 원래 의도대로 동작하는가)
    - **연쇄 영향** (이번 변경이 어디까지 파급되는지)
 3. **두 결과 통합 후 사용자 보고** — 중복 제거 + 표면(sub-agent) vs 본질(자기) 분류 + 추천
-
-**왜 병행인가**:
-- **자기 단독** = 컨텍스트 매몰 → 표면 누락 (예: README 트리 한 줄 누락 못 봄, 산문 내 옛 카운트 못 봄)
-- **Sub-agent 단독** = 의도 모름 → 본질 누락 (예: 책임 분리 위반의 본질, 정책 자체 문제 못 봄)
-- **병행** = 표면 + 본질 모두 커버 → "노 프러블럼" 단언 가능
 
 ### 1단계: 사전 컨텍스트 로딩 (자기 + sub-agent 모두)
 
@@ -174,14 +169,11 @@ grep -rn "^| \[" .claude/rules/workflow/
 - 카운트 숫자 → 제거 (값 잃지 않음 — 가독성에 거의 영향 없음)
 - 개별 카탈로그 표 → 패턴 분류 표로 재구성 (`agent-guide.md` § 7 사례 참고)
 - 선언적 인덱스 → 글롭/자동화 가능한지 검토 (예: `rules/memory/` 는 폴더 자체가 자동 로딩 — 인덱스 불필요)
+- "이 문서를 갱신해야 하는 트리거가 자주 발생하는가?" → Yes 면 의심. 본질 부담과 부속 부담을 나눠 본질만 유지
 
 **이번 세션 발견 사례**:
 - `README.md` "agents/ (9개)", "commands/ (5개)" 카운트 → 제거 (페이퍼워크 누적 사라짐)
 - `agent-guide.md` § 7 9개 에이전트 카탈로그 → 5개 패턴 분류 표 (자기 캐시 보유 / 자기 캐시 없음 / 분기 누적 변형 / 외부 시스템 연동 / 부트스트랩) → 새 에이전트 추가해도 표 갱신 X
-
-**페이퍼워크 최소화 황금률**:
-- "이 문서를 갱신해야 하는 트리거가 자주 발생하는가?" → Yes 면 의심
-- 본질 부담 vs 부속 부담 분리 — 본질만 유지
 
 ---
 
@@ -254,12 +246,6 @@ done
 1. {함정 본질} — {박을 위치 (folder-structure / agent-guide / ...)}
 ```
 
-**의견 흔들림 방지 룰**:
-- 1차 보고 시 **본질 검토 충실히** — 표면 정정으로 보이는 것도 본질 한 번 더 확인
-- 같은 영역을 N번 다른 방식으로 제안 X — 추천 1개 + 대안 1~2개 한정
-- 사용자가 "다른 옵션은?" 물으면 그때 확장
-- 정책 vs 본문 모순 → 정책 자체도 검토 대상 (이번 세션 토큰 위치 사례)
-
 ### 5단계: 사용자 결정 + 후속
 
 사용자 결정 후 후속 처리:
@@ -269,8 +255,8 @@ done
 | 즉시 수정 OK | 본 커맨드에서 처리 |
 | 갱신 결정 | 본 커맨드에서 처리 (큰 변경이면 단계별 게이트) |
 | 자기 보호 룰화 OK | `folder-structure.md` / `agent-guide.md` / `rules-guide.md` 등 적절한 가이드에 추가 |
-| 다른 프로젝트 동기화 필요 | `/SyncClaudeConfig` 위임 (또는 본 커맨드가 cp 직접) |
-| README 갱신 필요 | `/UpdateReadme` 위임 (또는 본 커맨드가 직접) |
+| 다른 프로젝트 동기화 필요 | `/sync-claude-config` 위임 |
+| README 갱신 필요 | `/update-readme` 위임 |
 | commit/push | 사용자 게이트 — 자동 진행 X |
 
 > **commit/push 직전 게이트는 절대 생략 X** — 위임 신호 받았어도 push 직전엔 한 번 더 확인.
@@ -297,18 +283,7 @@ done
 - 사용자가 "다른 옵션 더?" 물으면 그때 확장
 - N≥4 옵션 던지기 = 1차 검토 부실 신호
 
-### 룰 3: 정책 vs 본질 우선순위
-
-- 정책이 우선이지만 100% 맹신 X
-- 정책 vs 본문 모순 → 정책 자체에 문제 가능성 검토 후 결정
-- 정책 변경이 본질에 더 맞으면 정책 보강 (이번 세션 토큰 위치 사례)
-
-### 룰 4: "비용 X" 신호 처리
-
-- 사용자가 "비용/시간 X" 명시 시 → 객관적 품질 향상 우선
-- 단 페이퍼워크 누적은 항상 의심 (비용 X 라도 페이퍼워크는 누적되면 운영 부담)
-
-### 룰 5: 위임 신호 처리
+### 룰 3: 위임 신호 처리
 
 - 사용자가 "권한 다 줄게", "알아서 진행", "묻지 말고" 명시 시 → 컨펌 생략 + 자동 진행 + 사후 보고
 - 단 **commit/push 직전 게이트는 유지** — 위임 신호로도 commit/push 자동 X
@@ -340,7 +315,7 @@ grep -rln "rules/workflow/{변경파일}" .claude/
 ### Step 4: 자기 보호 영향
 - 발견된 안티패턴이 가이드/체크리스트에 룰로 박혀야 재발 방지
 
-> **다른 프로젝트 동기화 영향은 본 커맨드의 책임 X** — 검토/갱신 후 [`/SyncClaudeConfig`](SyncClaudeConfig.md) 가 동기화 책임. 본 커맨드는 단일 `.claude/` 폴더만 점검.
+> **다른 프로젝트 동기화 영향은 본 커맨드의 책임 X** — 검토/갱신 후 [`/sync-claude-config`](sync-claude-config.md) 가 동기화 책임. 본 커맨드는 단일 `.claude/` 폴더만 점검.
 
 ---
 
@@ -383,8 +358,8 @@ grep -rln "rules/workflow/{변경파일}" .claude/
 ### F. 후속 단계 위임 준비 (사용자 게이트)
 - [ ] 변경 사항 객관 보고 완료
 - [ ] 사용자 결정 받음
-- [ ] 다른 프로젝트 동기화 필요 여부 확인 → 필요 시 [`/SyncClaudeConfig`](SyncClaudeConfig.md) 위임 안내
-- [ ] README 갱신 필요 여부 확인 → 필요 시 [`/UpdateReadme`](UpdateReadme.md) 위임 안내
+- [ ] 다른 프로젝트 동기화 필요 여부 확인 → 필요 시 [`/sync-claude-config`](sync-claude-config.md) 위임 안내
+- [ ] README 갱신 필요 여부 확인 → 필요 시 [`/update-readme`](update-readme.md) 위임 안내
 
 > **본 커맨드는 단일 `.claude/` 폴더 검토만 책임진다.** 다른 프로젝트 동기화 / commit-push / 다중 위치 일치 검증은 본 커맨드의 책임 X — 위 두 커맨드로 위임.
 
@@ -392,31 +367,14 @@ grep -rln "rules/workflow/{변경파일}" .claude/
 
 ## 안티패턴 (검토 시 발견 + 향후 회피)
 
-### 검토 자체의 안티패턴
-
-- ❌ **표면 정정으로 끝내기** — 모순 발견 시 한 줄 고치고 종료. 본질 검토 누락 → 다음에 또 발견됨
-- ❌ **정책 맹신** — "정책이 100% 맞다" 가정. 정책 자체에 문제 있을 수 있음
-- ❌ **의견 N≥4번 바꿈** — 1차 검토 부실. 본질 파악 안 한 채 옵션 던짐
-- ❌ **옵션 N≥4개 던지기** — 사용자 결정 부담만 늘림. 추천 1개 + 대안 1~2개로 충분
-- ❌ **자기 보호 룰화 누락** — 발견된 함정을 가이드/체크리스트에 안 박음 → 재발
-
 ### 점검 대상 안티패턴
 
-- ❌ paths 없는 대형/저빈도 문서를 rules/ 에 둠 (상시 로딩 예산 잠식)
-- ❌ paths 글롭 과포괄 (무관 스택에서 대형 룰 오로딩)
 - ❌ 미설치 스킬/에이전트를 문서가 참조 (실행 시 에러)
 - ❌ 카운트 숫자 박기 ("(N개)" — 페이퍼워크 누적)
 - ❌ 카탈로그식 표 (개별 행 추가 부담)
-- ❌ 같은 정책 여러 위치 분산
-- ❌ 가이드를 `templates/` 에 (정체성 위반 — `rules/workflow/` 가 맞음)
-- ❌ 빈 골격을 `rules/workflow/` 에 (정체성 위반 — `templates/` 가 맞음)
-- ❌ `agent-memory/` 에 다른 프로젝트에 통할 일반 노하우 (rules/tech/ 로 이전)
-- ❌ `rules/memory/` 에 이 프로젝트 종속 정보 (`/CLAUDE.md` 또는 `agent-memory/` 로)
-- ❌ 다중 파일 모델 (예: `agent-memory/{name}/2026-04-25-task.md`) — 단일 `MEMORY.md` 가 표준
-- ❌ 폐지된 frontmatter 키 (`memory: project`) 잔존
-- ❌ `agents/` 본문에 진입 절차 명시 (CLAUDE.md 자동 로딩과 중복)
+- 폴더 정체성 · 단일 진실 원천 · 로딩 방식 · 다중 파일 모델 안티패턴은 [`folder-structure.md`](../rules/workflow/folder-structure.md) § 6 이 진실 원천 — 여기에 되풀이하지 않는다
 
-> **동기화 관련 안티패턴은 본 커맨드 영역 외** — [`/SyncClaudeConfig`](SyncClaudeConfig.md) 가 다룬다.
+> **동기화 관련 안티패턴은 본 커맨드 영역 외** — [`/sync-claude-config`](sync-claude-config.md) 가 다룬다.
 
 ---
 
@@ -424,7 +382,7 @@ grep -rln "rules/workflow/{변경파일}" .claude/
 
 ### 1. 검토 빈도
 
-- **트리거 시점**: 사용자가 명시 호출 (`/ReviewClaudeConfig` 또는 "검토해줘" 등)
+- **트리거 시점**: 사용자가 명시 호출 (`/review-claude-config` 또는 "검토해줘" 등)
 - **권장 빈도**: 큰 변경 (에이전트/커맨드/가이드 추가, 정책 재정의) 후 + 분기에 1회
 - **자동 진입 X**: 일상 작업과 무관 — 명시 호출 시만
 
@@ -449,38 +407,27 @@ grep -rln "rules/workflow/{변경파일}" .claude/
 
 이렇게 하면 다음번 검토는 본 커맨드의 안티패턴 섹션 + folder-structure 의 체크리스트가 더 풍부해져 더 수월해진다.
 
-### 5. 후속 단계 위임 (본 커맨드 영역 외)
-
-- 검토/갱신 끝 → 다른 프로젝트 동기화 필요 시 [`/SyncClaudeConfig`](SyncClaudeConfig.md) 위임
-- README 영향 시 [`/UpdateReadme`](UpdateReadme.md) 위임
-- 본 커맨드는 **단일 `.claude/` 폴더 검토 + 갱신만 책임** — 동기화/commit/push 는 사용자 또는 위 두 커맨드
-
-### 6. 자기 + sub-agent 병행 (필수)
+### 5. 자기 + sub-agent 병행 (필수)
 
 이번 세션 발견: 메인 Claude (작성자) 단독 검토 시 매몰 → 표면 발견 0개. Sub-agent 호출 시 표면 발견 5개. 단 sub-agent 도 본질 (책임 분리, 정책 적절성) 은 못 봄.
 
 **룰**:
-- 검토 트리거 = 자기 + sub-agent 동시 실행 (병렬)
-- Sub-agent prompt 표준화 (§ 0단계 참조)
-- 두 결과 통합 후 사용자 보고
-- "노 프러블럼" 단언은 병행 검토 후에만
+- 검토 트리거 · 프롬프트 · 결과 통합은 § 0단계를 따른다
 - 자기 단독 검토는 **빠른 spot-check** 한정 (예: 부분 수정 후 빠른 확인)
-
-### 7. 객관 도구 없이 단언 금지
-
-- "한동안 손볼 것 없다", "노 프러블럼" 같은 단언 → 본 커맨드 (병행 검토) 실행 후에만
-- 회상 기반 점검 X — 4축 grep 명령어 실제 실행
-- 작성자/관여자가 직접 점검하면 매몰 — sub-agent 필수
 
 ---
 
 ## 변경 이력
 
+### 2026-12-09: 파일 내 반복 정리
+- 같은 규칙을 원칙 · 룰 · 안티패턴 · 팁에 반복해 적던 대목 삭제 (룰 5개 → 3개, 팁 7개 → 5개). 아래 옛 이력의 번호(룰 5개, 팁 6 · 7번, § 7 F/G)는 당시 기준이다
+- 점검 대상 안티패턴 중 `folder-structure.md` § 6 과 같은 10행은 그쪽 참조로 대체
+
 ### 2026-04-30: 신설
 - 이번 세션 (rules/workflow 정비 + 자기 보호 메커니즘) 노하우 통합
 - 4축 점검 (정책 vs 본문 / SSOT / 페이퍼워크 / 진입 경로) 표준화
 - 의견 흔들림 방지 룰 5개 박음
-- 단일 `.claude/` 폴더 검토만 책임 — 동기화/commit-push 는 SyncClaudeConfig/UpdateReadme 위임 (책임 분리 명확화)
+- 단일 `.claude/` 폴더 검토만 책임 — 동기화/commit-push 는 sync-claude-config/update-readme 위임 (책임 분리 명확화)
 
 ### 2026-04-30: 첫 실행 후 자기 보호 룰 보강
 - **발견**: 메인 Claude (작성자) 단독 점검 시 발견 0개, sub-agent 호출 시 발견 5개 — 자기 검토 매몰 안티패턴 입증
@@ -491,13 +438,3 @@ grep -rln "rules/workflow/{변경파일}" .claude/
 - **본 커맨드 자체의 책임 분리 위반 (§ 7 F/G 동기화 점검 침투) 도 동시 발견 → § 7 F/G 통합, § 안티패턴 동기화 섹션 제거, 연쇄 영향 Step 4 제거, 팁 #5 단순화**
 - 다음번 더 수월하게 만드는 팁 5개 정리
 
----
-
-## 관련 문서
-
-- [`commands/SyncClaudeConfig.md`](SyncClaudeConfig.md) — 검토/갱신 후 다른 프로젝트로 동기화
-- [`commands/UpdateReadme.md`](UpdateReadme.md) — 검토/갱신 후 README 동기화
-- [`rules/workflow/folder-structure.md`](../rules/workflow/folder-structure.md) — 폴더 정체성 + 결정 트리 + 자기 보호 룰
-- [`rules/workflow/agent-guide.md`](../rules/workflow/agent-guide.md) — 에이전트 작성 표준
-- [`rules/workflow/rules-guide.md`](../rules/workflow/rules-guide.md) — rules/tech 작성 메타 가이드
-- [`rules/workflow/session-init.md`](../rules/workflow/session-init.md) — 작업 유형별 매트릭스 (진입 경로 검증 기준)

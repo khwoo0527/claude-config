@@ -1164,7 +1164,7 @@ dotnet publish --configuration Release --runtime win-x64 --self-contained -p:Pub
 - 2026-04-06: Level 1(55점) → Level 3(85점+) 전면 재작성
 - 2026-04-06: WinForms 고유 패턴 섹션 추가 — SplitContainer/ItemCheck/드래그/키보드/OwnerDraw/화면캡처
 - 2026-04-06: 병렬/동시성 섹션 추가 — Parallel.ForEach, ConcurrentBag, CancellationToken, IProgress
-- 2026-07-03: /ScoreRules 독립 채점 78→**86점 Level 3 최상위** (L4 게이트 6/6 통과, 총점 4점 미달 — 잔여 갭은
+- 2026-07-03: /score-rules 독립 채점 78→**86점 Level 3 최상위** (L4 게이트 6/6 통과, 총점 4점 미달 — 잔여 갭은
   실증 기록형: 함정 행별 발생 맥락, AI 코드 시니어 리뷰 통과 기록. 실전 사용 누적하며 도달할 것).
 - 2026-07-03: .NET 10 LTS/C# 14 현대화 (TFM 갱신, 다크모드, BinaryFormatter 제거 확정 반영) + 모던 문법 채택 기준 표
   (컬렉션 표현식/field/primary constructor 선별 기준) + AI 실수 표 4열화("왜 AI가 이걸 만드나" 분석 + async 계열 4행)

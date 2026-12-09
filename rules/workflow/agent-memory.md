@@ -89,7 +89,7 @@ agent-memory 는 **이 프로젝트만 의미 있는 작업 컨텍스트의 캐�
 ```markdown
 ## 코드베이스 컨텍스트
 - 인프라: {예: Supabase Cloud, Vercel}
-- 핵심 모듈/스키마: {예: profiles, clubs, ...}
+- 핵심 모듈/스키마: {예: profiles, teams, ...}
 - 마이그레이션 방식: {예: npx supabase db push}
 
 ## 작업 중 분석 결과

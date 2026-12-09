@@ -19,7 +19,7 @@ try {
     $e = $_.Exception
     while ($e.InnerException) { $e = $e.InnerException }
     if ($e -is [BadImageFormatException]) {
-        Fail-Setup "DLL 을 읽을 수 없음 - .NET DLL 이 아니거나 비트 수 불일치(현재 $([IntPtr]::Size * 8)bit). x86 DLL 이면 C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe 로 다시 실행"
+        Fail-Setup "DLL 을 읽을 수 없음 - .NET DLL 이 아니거나 비트 수 불일치(현재 $([IntPtr]::Size * 8)bit). x86 DLL 이면 $env:WINDIR\SysWOW64\WindowsPowerShell\v1.0\powershell.exe 로 다시 실행"
     }
     Fail-Setup $e.Message
 }
@@ -83,8 +83,10 @@ foreach ($row in $lines) {
     if ($cells.Count -lt 2) { Fail-Setup "케이스 $no : 열이 2개 미만(탭 구분 · 마지막 열이 기대값)" }
     $expected = $cells[$cells.Count - 1]
     $inputs = @($cells[0..($cells.Count - 2)])
+    # public 을 먼저 찾고 없을 때만 internal·private 정적 메서드를 찾는다(같은 이름 public 이 있으면 결과가 전과 같다).
     $cands = @($t.GetMethods('Public, Static') | Where-Object { $_.Name -eq $Method -and $_.GetParameters().Count -eq $inputs.Count })
-    if ($cands.Count -eq 0) { Fail-Setup "public static $Method (인자 $($inputs.Count)개) 없음" }
+    if ($cands.Count -eq 0) { $cands = @($t.GetMethods('NonPublic, Static') | Where-Object { $_.Name -eq $Method -and $_.GetParameters().Count -eq $inputs.Count }) }
+    if ($cands.Count -eq 0) { Fail-Setup "static $Method (public·internal·private · 인자 $($inputs.Count)개) 없음" }
     if ($cands.Count -gt 1) { Fail-Setup "$Method 인자 $($inputs.Count)개 오버로드가 여럿 - 구분 불가" }
     $pars = $cands[0].GetParameters()
 

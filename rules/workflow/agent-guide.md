@@ -98,7 +98,7 @@ color: blue | green | red | ...  # 단순 시각 구분 (의미 정책 X — 가
 - {에러 케이스별 대응}
 ```
 
-> **§ 7 패턴별 변형**: 자기 캐시 없음 패턴 (`sprint-close`, `hotfix-close`, `deploy-prod`, `project-init`) 은 분기 기록을 단계 형태 또는 작업 절차 끝 박스 1줄로 단순화 가능 (예: `> 발견된 정보 분기 기록: 자기 캐시 없음 — 발견 노하우는 rules/tech 또는 다른 에이전트 캐시...`).
+> **§ 7 패턴별 변형**: 자기 캐시 없음 패턴 (`hotfix-close`, `deploy-prod`, `project-init`) 은 분기 기록을 단계 형태 또는 작업 절차 끝 박스 1줄로 단순화 가능 (예: `> 발견된 정보 분기 기록: 자기 캐시 없음 — 발견 노하우는 rules/tech 또는 다른 에이전트 캐시...`).
 
 ---
 
@@ -130,7 +130,7 @@ color: blue | green | red | ...  # 단순 시각 구분 (의미 정책 X — 가
   → YES: agent-memory/{name}/ 폴더 + 빈 MEMORY.md 생성
   → NO: 폴더 없음 (단순 에이전트)
 
-자기 캐시 없이 다른 에이전트의 캐시에 기록하는가? (예: sprint-close → sprint-planner)
+자기 캐시 없이 다른 에이전트의 캐시에 기록하는가? (예: hotfix-close → sprint-planner)
   → 본문 분기 기록 섹션에 명시 ("자기 캐시 없음 — 발견은 ... 에 기록")
 ```
 
@@ -167,12 +167,13 @@ color: blue | green | red | ...  # 단순 시각 구분 (의미 정책 X — 가
 | 유형 | 특징 | 실행 방식 |
 |---|---|---|
 | **인터뷰형** (절차에 사용자 질문/중간 확인 포함) | `project-init`, `phase-planner`(브레인스토밍 구간), `prd-to-roadmap`(요구사항 모호 시 인터뷰 모드 전환 경로 보유), 요구사항 인터뷰 | **메인 스레드가 에이전트 문서를 Read 하여 인라인 수행** — 이때도 문서의 단계·품질 기준·출력 형식을 그대로 따른다 (`feedback_principles` "에이전트 절차 준수" 연동) |
-| **일괄형** (입력만 받으면 완주 가능) | `sprint-planner`(L2), `sprint-close`, `sprint-review`, `deploy-prod`, `hotfix-close`, `notion-writer` | 서브에이전트 스폰 가능 (컨텍스트 격리 이점) — 물론 인라인 수행도 유효 |
+| **일괄형** (입력만 받으면 완주 가능) | `sprint-planner`(L2), `sprint-close` · `hotfix-close`(승인 게이트 2회 호출형), `deploy-prod`, `notion-writer` | 서브에이전트 스폰 가능 (컨텍스트 격리 이점) — 물론 인라인 수행도 유효 |
 
 > 일괄형이라도 절차에 조건부 컨펌(예: rules/tech 부재 시 생성 제안)이 있으면, 스폰 시 해당 지점에서 "질문 반환 후 종료" 될 수 있다 — L2+/위임 상황에서는 합리적 기본값으로 진행 + 사후 보고가 원칙 (blanket_authorization 연동).
 
 - 새 에이전트 작성 시 어느 유형인지 판단하고, 인터뷰형이면 본문 상단에 실행 방식 박스 1줄을 명시한다.
 - 인터뷰형을 스폰하면: 에이전트가 질문만 반환하고 종료 → 재스폰 시 컨텍스트 소실 → 사용자 혼란. 금지.
+- **승인 게이트 2회 호출형** (`sprint-close`, `hotfix-close`): 커밋 · push 승인처럼 기본값으로 넘어갈 수 없는 게이트에서 "승인 대기"로 반환하고, 호출자가 재개 표시("승인됨 — 6단계부터")를 프롬프트에 적어 다시 호출한다. 재개에 필요한 상태는 전부 디스크(갱신된 문서 · 작업 트리)에 있어야 한다 — 컨텍스트에만 있는 상태에 의존하면 안 된다.
 
 ## 5. 진입 절차 (자동 적용)
 
@@ -202,9 +203,9 @@ color: blue | green | red | ...  # 단순 시각 구분 (의미 정책 X — 가
 
 | 패턴 분류 | 특징 | 대표 예시 | 신규 에이전트 매핑 시 |
 |---|---|---|---|
-| **자기 캐시 보유** | 작업 컨텍스트 캐시 (`agent-memory/{name}/MEMORY.md`) 보유 — 다음 호출 시 복원 | `phase-planner`, `sprint-planner` | 반복 호출되며 컨텍스트 누적 가치 있는 경우 |
-| **자기 캐시 없음** | 외부 진실 원천(deploy.md / PR / 다른 에이전트 캐시) 에 기록 | `sprint-close`, `hotfix-close`, `deploy-prod` | 일회성 마무리/검증/배포 작업 |
-| **분기 누적 변형** | 작업 중 발견 노하우를 `rules/tech/*` 또는 `rules/workflow/*` 로 누적 | `sprint-review` (rules/tech), `prd-to-roadmap` (rules/workflow/prd-guide) | 도메인 노하우가 다른 프로젝트에도 통하는 경우 |
+| **자기 캐시 보유** | 작업 컨텍스트 캐시 (`agent-memory/{name}/MEMORY.md`) 보유 — 다음 호출 시 복원 | `phase-planner`, `sprint-planner`, `sprint-close` | 반복 호출되며 컨텍스트 누적 가치 있는 경우 |
+| **자기 캐시 없음** | 외부 진실 원천(deploy.md / PR / 다른 에이전트 캐시) 에 기록 | `hotfix-close`, `deploy-prod` | 일회성 마무리/검증/배포 작업 |
+| **분기 누적 변형** | 작업 중 발견 노하우를 `rules/tech/*` 또는 `rules/workflow/*` 로 누적 | `sprint-close` (rules/tech), `prd-to-roadmap` (rules/workflow/prd-guide) | 도메인 노하우가 다른 프로젝트에도 통하는 경우 |
 | **외부 시스템 연동** | 외부 서비스 위치 정의 박스 1곳 + 본문 짧은 참조 (§ 3 패턴) | `notion-writer` | Notion/Slack/GitHub/Jira 등 외부 서비스 사용 |
 | **부트스트랩** | 다른 에이전트의 진입점 — `CLAUDE.md` / `rules/tech` 자동 생성 | `project-init` | 초기 세팅/스캐폴딩 — 워크플로우 시작점 |
 

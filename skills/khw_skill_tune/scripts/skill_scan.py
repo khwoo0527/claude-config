@@ -7,11 +7,12 @@
   --skills-dir  이 스크립트가 들어 있는 스킬의 상위 폴더(설치된 곳에서 돌리면 설치된 스킬 전부 ·
                 원본 저장소에서 돌리면 원본 스킬 전부). 실행 폴더(cwd)와 무관하다.
   --source      ~/.claude/skill-tune/state.json 의 source_skills. 있으면 설치본과 원본의 차이를 함께 본다.
-  금지어        ~/.claude/skill-tune/private_terms.txt (정규식 · 한 줄에 하나). 원본(git)으로 관리하는 스킬에서만 찾는다.
+  금지어        ~/.claude/skill-tune/private_terms.txt (정규식 · 한 줄에 하나). 원본(git) 폴더의 스킬 전부(접두 밖 포함)에서 찾는다.
+                "출처" 줄도 본다(걸리면 "출처 줄" 표시). 적중은 "금지어 #목록 줄번호"로만 내고 낱말·줄 내용은 내지 않는다.
   메모리        ~/.claude/projects/*/memory 전부(같은 문장이 스킬과 메모리에 둘 다 있는지만 본다)
 --overlay       설치된 스킬 대신 사본 폴더를 읽는다(수정안을 적용하기 전에 사본으로 확인할 때).
 하는 일: 사람이 읽고 판단할 **후보**를 줄 번호와 함께 모은다. 지워도 되는지는 판정하지 않는다.
-         다른 스킬 폴더(프로젝트 · 팀 스킬)는 읽지 않는다.
+         다른 스킬 폴더(프로젝트 · 플러그인 스킬)는 읽지 않는다.
 종료코드: 0 실행 완료(후보 수는 출력 첫 줄) · 2 입력 오류
 """
 import argparse, datetime, hashlib, json, os, re, sys
@@ -152,14 +153,29 @@ def in_doc_block(lines, lang):
 
 
 def function_bodies(text, lang):
-    """함수 이름 → 본문 해시. 같은 이름이 실제로 같은 코드인지 가른다."""
-    rx = r"^function\s+([\w-]+)" if lang == "ps1" else r"^def\s+(\w+)"
-    marks = [(m.start(), m.group(1)) for m in re.finditer(rx, text, re.M | re.I)]
+    """함수 이름 → 본문 해시. 같은 이름이 실제로 같은 코드인지 가른다.
+    본문 끝은 다음 함수가 아니라 들여쓰기(py) · 0열의 닫는 중괄호(ps1)로 자른다 —
+    마지막 함수 뒤의 모듈 수준 코드가 본문에 섞이면 같은 함수가 "다르다"로 나온다."""
+    rx = re.compile(r"^function\s+([\w-]+)" if lang == "ps1" else r"^def\s+(\w+)", re.I)
+    lines = text.splitlines(keepends=True)
     out = {}
-    for i, (pos, name) in enumerate(marks):
-        end = marks[i + 1][0] if i + 1 < len(marks) else len(text)
-        body = re.sub(r"\s+", "", text[pos:end])[:4000]
-        out[name] = hashlib.md5(body.encode("utf-8", "replace")).hexdigest()[:8]
+    for i, line in enumerate(lines):
+        m = rx.match(line)
+        if not m:
+            continue
+        j = i + 1
+        if lang == "ps1":
+            # 한 줄 함수(중괄호가 그 줄에서 닫힘)는 그 줄이 본문이다
+            if line.count("{") == 0 or line.count("{") > line.count("}"):
+                while j < len(lines) and not lines[j].startswith("}"):
+                    j += 1
+                j = min(j + 1, len(lines))
+        else:
+            # 빈 줄 · 들여쓴 줄 · 0열의 닫는 괄호(여러 줄 인자 목록)까지가 본문이다
+            while j < len(lines) and (not lines[j].strip() or lines[j][0] in " \t)]}"):
+                j += 1
+        body = re.sub(r"\s+", "", "".join(lines[i:j]))[:4000]
+        out[m.group(1)] = hashlib.md5(body.encode("utf-8", "replace")).hexdigest()[:8]
     return out
 
 
@@ -293,30 +309,39 @@ def scan_skill(d, name, ctx):
         r["functions"][rel] = function_bodies(t, lang)
 
     if r["managed"] and ctx["terms"]:
-        src = ctx["source_dirs"].get(name, d)
-        for p in files_of(src):
-            if p.suffix.lower() not in SCAN_EXT:
-                continue
-            for n, line in enumerate(read(p)[0].splitlines(), 1):
-                if line.lstrip().startswith("출처"):
-                    continue
-                hit = [t.pattern for t in ctx["terms"] if t.search(line)]
-                if hit:
-                    f["금지어(원본)"].append(f"{p.relative_to(src)}:{n} [{', '.join(hit)}] {cut(line, 80)}")
+        hits = term_hits(ctx["source_dirs"].get(name, d), ctx["terms"])
+        if hits:
+            f["금지어(원본)"] += hits
 
     r["findings"] = {k: sorted(set(v)) for k, v in f.items()}
     r["doc_lines"] = {str(p.relative_to(d)): t.splitlines() for p, t in doc_text.items()}
     return r
 
 
-def triggers(desc):
+def term_hits(src, terms):
+    """금지어 적중 위치. 금지어 원문도 그 줄 내용도 내지 않는다(결과가 저장소·대화로 나가면 목록이 새어 나간다).
+    terms = [(private_terms.txt 줄 번호, 정규식)]. "출처" 줄도 본다 — 걸리면 "출처 줄"로 표시만 한다."""
+    out = []
+    for p in files_of(src):
+        if p.suffix.lower() not in SCAN_EXT:
+            continue
+        for n, line in enumerate(read(p)[0].splitlines(), 1):
+            hit = [f"금지어 #{k}" for k, t in terms if t.search(line)]
+            if hit:
+                out.append(f"{p.relative_to(src)}:{n} {', '.join(hit)}" + (" (출처 줄)" if line.lstrip().startswith("출처") else ""))
+    return out
+
+
+def triggers(desc, prefix="khw_"):
     words = set()
     for q in QUOTE_RE.findall(desc):
+        if q.startswith(prefix):
+            continue
         words |= set(WORD_RE.findall(q))
     return words - STOP_WORDS
 
 
-def cross(results, memory_dirs):
+def cross(results, memory_dirs, prefix="khw_"):
     out = {"중복 문장": [], "설명문 겹침": [], "같은 이름의 함수": [], "메모리 겹침": []}
     seen = defaultdict(list)
     for r in results:
@@ -332,7 +357,7 @@ def cross(results, memory_dirs):
                                   "위치": [f"{a}/{b}:{c}" for a, b, c, _ in hits]})
     by_word = defaultdict(list)
     for r in results:
-        for w in triggers(r["desc"]):
+        for w in triggers(r["desc"], prefix):
             by_word[w].append(r["name"])
     for w, who in sorted(by_word.items(), key=lambda kv: -len(kv[1])):
         if len(who) >= 2:
@@ -394,7 +419,7 @@ def fail(msg):
 
 def main():
     here = Path(__file__).resolve().parents[2]
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skills-dir", default=str(here))
     ap.add_argument("--source", default="")
     ap.add_argument("--prefix", default="khw_")
@@ -440,14 +465,18 @@ def main():
     terms, bad_terms = [], []
     tf = TUNE / "private_terms.txt"
     if tf.is_file():
-        for line in read(tf)[0].splitlines():
+        for k, line in enumerate(read(tf)[0].splitlines(), 1):
             if line.strip() and not line.startswith("#"):
                 try:
-                    terms.append(re.compile(line.strip()))
+                    terms.append((k, re.compile(line.strip())))
                 except re.error:
-                    bad_terms.append(line.strip())
-    mem = [a.memory_dir] if a.memory_dir else [str(p) for p in (HOME / "projects").glob("*/memory") if p.is_dir()]
-    mem = [m for m in mem if Path(m).is_dir()]
+                    bad_terms.append(f"#{k}")
+    # 원본 폴더에 있는 접두 밖 스킬(khw_ 가 아닌 것)도 금지어만 본다 — 같은 저장소로 함께 나간다
+    outside = {d.name: d for d in sorted(src_path.iterdir()) if d.is_dir() and not d.name.startswith(a.prefix)
+               and (d / "SKILL.md").is_file()} if source else {}
+    mem_req = [a.memory_dir] if a.memory_dir else [str(p) for p in (HOME / "projects").glob("*/memory") if p.is_dir()]
+    mem = [m for m in mem_req if Path(m).is_dir()]
+    mem_skip = "" if mem else "건너뜀(" + ("지정한 폴더 없음: " + a.memory_dir if a.memory_dir else "~/.claude/projects/*/memory 없음") + ")"
     ctx = {
         "all": all_names, "managed": set(source), "source_dirs": source, "terms": terms,
         "today": datetime.date.today(), "stale_days": a.stale_days,
@@ -456,7 +485,9 @@ def main():
                     for nm, d in all_names.items()},
     }
     results = [scan_skill(d, nm, ctx) for nm, d in all_names.items()]
-    x = cross(results, mem)
+    x = cross(results, mem, a.prefix)
+    if outside and terms:
+        x["접두 밖 스킬 금지어"] = [{"스킬": [nm], "위치": h} for nm, od in outside.items() for h in term_hits(od, terms)]
     if source and not same_place:
         x["설치본과 원본"] = drift(all_names, source)
     shown = [r for r in results if not only or r["name"] in only]
@@ -470,9 +501,11 @@ def main():
         print(f"- 원본(git): {src_path} · {len(source)}개" + (" (지금 읽은 폴더가 원본이다)" if same_place else ""))
     else:
         print("- 원본(git): 없음 — state.json 의 source_skills 가 비었거나 폴더가 없다. 금지어 · 설치 차이 검사는 건너뜀")
-    print("- 금지어: " + (f"{len(terms)}개" if terms else "건너뜀(private_terms.txt 없음)")
-          + (f" · 읽지 못한 정규식: {', '.join(bad_terms)}" if bad_terms else ""))
-    print(f"- 메모리: {len(mem)}곳 · 확인일 기준 {ctx['today']} 에서 {a.stale_days}일")
+    print("- 금지어: " + ((f"{len(terms)}개" + (f" · 접두 밖 스킬 {len(outside)}개도 금지어만 봄" if outside else "") if source
+                          else f"목록 {len(terms)}개 · 원본이 없어 검사 안 함") if terms
+                         else ("건너뜀(private_terms.txt 에 유효한 줄 없음)" if tf.is_file() else "건너뜀(private_terms.txt 없음)"))
+          + (f" · 읽지 못한 정규식 줄: {', '.join(bad_terms)}" if bad_terms else "") + " · 적중은 '금지어 #목록 줄번호'로만 낸다")
+    print(f"- 메모리: {mem_skip or f'{len(mem)}곳'} · 확인일 기준 {ctx['today']} 에서 {a.stale_days}일")
     if no_md:
         print(f"- SKILL.md 가 없어 건너뛴 폴더: {', '.join(no_md)}")
     print("\n| 스킬 | 원본 | 줄 | 설명문 | 참조 | 스크립트 | 후보 | 근거 표기 줄 | 굵은 글씨 | 강조 표기 |")
@@ -494,6 +527,9 @@ def main():
                 print(f"  - … 외 {len(v) - 12}건(--json 참조)")
     print("\n## 스킬 사이")
     for k, v in xs.items():
+        if k == "메모리 겹침" and mem_skip:
+            print(f"- **{k}** {mem_skip}")
+            continue
         print(f"- **{k}** {len(v)}건")
         for item in v[:10]:
             print("  - " + " · ".join(f"{a_}: {b if isinstance(b, str) else ', '.join(b)}" for a_, b in item.items()))

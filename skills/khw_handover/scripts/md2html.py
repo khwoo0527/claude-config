@@ -5,13 +5,17 @@
   python md2html.py <파일.md 또는 폴더> <출력 폴더> [--footer "문구"] [--landscape]
   폴더면 *.md 전부 변환(이름이 _ 로 시작하는 파일은 제외).
 종료코드: 0 통과 · 1 확인 필요(외부 참조·없는 이미지·죽은 앵커·미변환 의심) · 2 입력 없음
-필요: markdown (설치돼 있음. 새로 설치하지 않는다)
+필요: markdown. 없으면 실패(종료코드 2). 설치는 사용자 확인 뒤. python -I 는 사용자 site-packages(pip install --user)를 보지 않으니 그쪽에 깔린 모듈은 없는 것으로 나온다
 """
 import argparse, base64, html, mimetypes, pathlib, re, sys
 from urllib.parse import unquote
 
-import markdown
-from markdown.extensions.toc import slugify_unicode
+try:
+    import markdown
+    from markdown.extensions.toc import slugify_unicode
+except ImportError as e:
+    print(f"필요한 모듈이 없다: {e.name} (설치는 사용자 확인 뒤에 한다)\n판정: 실패")
+    sys.exit(2)
 
 for s in (sys.stdout, sys.stderr):
     try:
@@ -287,7 +291,19 @@ def convert(md, outdir, footer="", landscape=False):
     return out, problems, infos
 
 
+def _mask(text):
+    """확인 문구에는 원문 조각이 들어간다 — leak_check 의 비밀 값 기준으로 가린 뒤 낸다."""
+    try:
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        sys.dont_write_bytecode = True  # 스킬 폴더에 __pycache__ 를 남기지 않는다
+        import leak_check
+        return leak_check.mask_secrets(text)
+    except ImportError:
+        return text
+
+
 def report(out, problems, infos):
+    problems, infos = [_mask(p) for p in problems], [_mask(i) for i in infos]
     print(out)
     for p in problems:
         print("  확인 필요:", p)
@@ -323,7 +339,7 @@ def main():
         try:
             o, problems, infos = convert(md, out, a.footer, a.landscape)
         except UnicodeDecodeError:
-            print(f"{md}\n  실패: UTF-8 이 아니다(CP949 등). UTF-8 로 저장한 사본으로 다시 변환한다")
+            print(f"{md}\n  실패: UTF-8 이 아니다(ANSI 코드페이지 등). UTF-8 로 저장한 사본으로 다시 변환한다")
             failed += 1
             continue
         report(o, problems, infos)

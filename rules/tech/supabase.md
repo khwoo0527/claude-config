@@ -1131,7 +1131,7 @@ npx supabase gen types typescript --local > src/services/supabase/types.ts
   Deno.serve + npm: specifier 전환, (select auth.uid()) initplan 패턴, getClaims/getUser/getSession 선택 기준,
   RLS 함정 4→10행 (정책0 전체차단/UPDATE-SELECT 무음실패/Realtime 무음필터링/gen types 미재생성/Storage 별도 정책 등),
   체크리스트 3→6종(RLS 정책 수정 시 포함), 보안(signed URL·RLS 침투 테스트 SQL)/성능(인덱스+EXPLAIN·페이지네이션·디바운스) 코드 예시 신설.
-  /ScoreRules 독립 채점: 60(상한)→74→**75점 Level 3** 확정.
+  /score-rules 독립 채점: 60(상한)→74→**75점 Level 3** 확정.
 - 2026-03-27: 플랫폼별 Auth 설정 추가 — 웹에서 AsyncStorage 사용 시 세션 유실 발견
 - 2026-03-27: RLS 실전 함정 섹션 추가 — 중첩 조인/재귀 서브쿼리/임베디드 집계 + RLS = 500 발견
 - 2026-03-27: DB 컬럼 기본값 함정 추가 — status NULL로 INSERT 후 조회 누락 발견

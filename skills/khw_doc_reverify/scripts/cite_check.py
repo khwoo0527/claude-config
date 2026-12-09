@@ -17,7 +17,7 @@
   파일명이 앞에 안 나오는 문서(문서 전체가 한 파일 분석)는 --default-file 로 지정.
   --reset-on-heading 을 주면 # 제목 줄에서 앞 파일 문맥을 끊는다(파일이 절마다 바뀌는 문서용).
   --strict 를 주면 L번호는 같은 줄에 파일명이 있거나 --default-file 문맥일 때만 인용으로 센다.
-  파일명에 한글 허용(외부Util.cs). 확장자: cs sql pas dfm cpp h ps1 py config xml json
+  파일명에 한글 허용(외부Util.cs). 확장자: cs sql pas dfm cpp h ps1 py config xml json ts tsx js jsx mjs cjs md yml yaml toml css scss html sh
 판정:
   OK          기준 줄(범위면 범위 전체) 텍스트가 현재도 같은 자리. 기호뿐인 줄은 앞뒤 2줄까지 같아야 OK
   이동        같은 텍스트가 다른 자리 1곳에 있음 (→ 새 줄, 치환 목록에 새 표기)
@@ -26,7 +26,9 @@
   범위 밖     기준 커밋 파일이 그 줄 수보다 짧음 (파일 문맥 오인이거나 문서가 다른 커밋 기준)
   기준에 없음 기준 커밋에 그 파일이 없음 (기준 이후 추가된 파일)
   파일 없음 / 파일 여러 개  현재 트리에서 파일명을 못 찾거나 같은 이름이 여러 곳
-종료 코드: 0 정상 · 1 커밋·인자 오류·base 가 head 의 조상 아님·문서 경로 없음 · 2 --root 아래 파일 0개 또는 문서 0개
+  판정 불가   줄 번호가 0 이거나 범위가 거꾸로(12-9) — 그 인용만 판정하지 않고 나머지는 계속한다
+문서 인코딩: UTF-8(BOM 무관) · UTF-16(BOM 있음) · 그 외는 CP949 로 읽는다. BOM 없는 UTF-16 처럼 읽을 수 없는 문서는 건너뛰고 종료 2.
+종료 코드: 0 정상 · 1 커밋·인자 오류·base 가 head 의 조상 아님·문서 경로 없음 · 2 --root 아래 파일 0개 또는 문서 0개 또는 읽을 수 없는 문서 있음
 """
 import argparse, json, re, subprocess, sys
 from collections import Counter
@@ -38,22 +40,32 @@ for s in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-EXT = "cs|sql|pas|dfm|cpp|h|ps1|py|config|xml|json"
+EXT = "cs|sql|pas|dfm|cpp|h|ps1|py|config|xml|json|ts|tsx|js|jsx|mjs|cjs|md|yml|yaml|toml|css|scss|html|sh"
 TOK = re.compile(
     rf"(?P<file>[\w가-힣.\\/-]+\.(?i:{EXT})(?![\w]))"
     r"(?::(?P<l1>\d+)(?:\s*[-~]\s*(?P<l1e>\d+))?|\((?P<l3>\d+)(?:,\s*\d+)?\))?"
     r"|(?<![\w])L(?P<l2>\d+)(?:\s*[-~]\s*L?(?P<l2e>\d+))?"
 )
 MISS = re.compile(r"[\w가-힣.\\/-]+\.[A-Za-z]{1,8}(?::\d+|\(\d+)")
-ORDER = ["OK", "이동", "이동?", "변경", "범위 밖", "기준에 없음", "파일 없음", "파일 여러 개"]
+ORDER = ["OK", "이동", "이동?", "변경", "범위 밖", "기준에 없음", "파일 없음", "파일 여러 개", "판정 불가"]
 MAX_RANGE = 60
 
 
 def decode(raw):
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16")
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         return raw.decode("cp949", "replace")
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # 인자 오류는 docstring 대로 1 (argparse 기본 2 는 "파일·문서 0개" 와 겹친다)
+        self.print_usage(sys.stderr)
+        print(f"{self.prog}: 오류: {message}", file=sys.stderr)
+        raise SystemExit(1)
 
 
 def split_lines(text):
@@ -70,7 +82,7 @@ def cell(text, n=90):
 
 
 def main():
-    ap = argparse.ArgumentParser()
+    ap = Parser()
     ap.add_argument("doc")
     ap.add_argument("--base", required=True)
     ap.add_argument("--head", default="HEAD")
@@ -146,6 +158,10 @@ def main():
         return cands
 
     def judge(path, start, end):
+        if start < 1:
+            return "판정 불가", f"줄 번호 {start} — 1 부터 센다", None
+        if end is not None and end < start:
+            return "판정 불가", f"범위가 거꾸로다 (L{start}-{end})", None
         bl, cl = lines_of(a.base, path), lines_of(a.head, path)
         if bl is None:
             return "기준에 없음", f"기준 이후 추가된 파일 · 현재 {len(cl or [])}줄", None
@@ -199,7 +215,10 @@ def main():
         return text[:s] + str(new) + text[e:]
 
     def check(doc):
-        text = decode(doc.read_bytes())
+        raw = doc.read_bytes()
+        if raw[:2] not in (b"\xff\xfe", b"\xfe\xff") and b"\x00" in raw:
+            return None  # BOM 없는 UTF-16 등 — 0건으로 보고하면 거짓 통과다
+        text = decode(raw)
         doc_lines = text.split("\n")
         head_hashes = []
         for line in doc_lines[:20]:
@@ -241,11 +260,18 @@ def main():
 
     out, fixes, total, missed_all = [], [], Counter(), []
     summary = ["| 문서 | 합계 | " + " | ".join(ORDER) + " | 인식 못한 후보 | 문서 머리 해시 후보 |", "|---|---|" + "---|" * (len(ORDER) + 2)]
+    unreadable = []
     for doc in docs:
-        results, head_hashes, missed = check(doc)
+        name = doc.relative_to(target).as_posix() if target.is_dir() else doc.name
+        checked = check(doc)
+        if checked is None:
+            unreadable.append(name)
+            warnings.append(f"읽을 수 없음: `{name}` — UTF-8 · UTF-16(BOM) · CP949 가 아니다(BOM 없는 UTF-16 등). 대조하지 않았다")
+            summary.append(f"| `{name}` | 읽을 수 없음 | " + " | ".join("-" for _ in ORDER) + " | - | - |")
+            continue
+        results, head_hashes, missed = checked
         c = Counter(r["verdict"] for r in results)
         total.update(c)
-        name = doc.relative_to(target).as_posix() if target.is_dir() else doc.name
         missed_all += [f"`{name}` {x}" for x in missed]
         hint = " ".join(f"`{h}`" for h in head_hashes) or "없음"
         if head_hashes and shas["--base"] not in {commit(h) for h in head_hashes}:
@@ -282,6 +308,8 @@ def main():
     print("합계", sum(total.values()), {k: total[k] for k in ORDER if total[k]})
     if not a.out:
         print(text)
+    if unreadable:
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":

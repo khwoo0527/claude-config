@@ -1,6 +1,7 @@
 ---
+summary: 실제 화면 테스트 + 캡처 보고서
 name: khw_screen_test
-description: 코드 작업이 끝난 뒤 바뀐 화면을 실제 프로그램으로 띄워 상태별로 확인하고 캡처를 근거로 HTML 보고서를 만든다. Windows 데스크톱(Delphi·WinForms 등 — 창 메시지 조작)과 웹 화면(Edge DevTools — 임시 프로필) 모두 지원하며 저장소·프로그램에 묶이지 않는다. 착수 전에 diff·기획을 분석해 테스트 목록·대상 화면까지의 흐름·필요한 계정·상태 강제(하네스) 계획을 만들고 사용자에게 한 번에 확인받은 뒤 진행한다. 일괄 실행과 화면마다 멈추는 같이 보기 모드, 이전 회차 픽셀 비교, 하네스 제거 확인까지 포함. "화면 테스트", "테스트하고 보고서", "캡처해서 결과 정리", "상태별로 띄워 봐", "같이 보면서 테스트", "khw_screen_test" 요청 시 사용. 보고서 없이 창만 조작해서 보는 요청("프로그램 띄워서 클릭해 봐", "캡처해서 봐", "수정 전후 화면 비교")도 이 스킬로 하고 references/window-control.md 를 따른다.
+description: 코드 작업이 끝난 뒤 바뀐 화면을 상태별로 실제로 띄워 캡처를 근거로 HTML 보고서를 만들고 이전 회차와 픽셀 비교한다. 웹 화면(Edge/Chrome DevTools — 임시 프로필)과 Windows 데스크톱 프로그램(WinForms·WPF 등 — 창 메시지 조작) 모두 지원하며 저장소·프로그램에 묶이지 않는다. 착수 전에 diff·기획을 분석해 테스트 목록·대상 화면까지의 흐름·필요한 계정·상태 강제(하네스) 계획을 만들고 사용자에게 한 번에 확인받은 뒤 진행한다. 일괄 실행과 화면마다 멈추는 같이 보기 모드, 하네스 제거 확인까지 포함. "화면 테스트", "테스트하고 보고서", "캡처해서 결과 정리", "상태별로 띄워 봐", "같이 보면서 테스트", "회차 비교", "khw_screen_test" 요청 시 사용. 보고서 없이 데스크톱 프로그램 창만 조작해서 보는 요청("프로그램 띄워서 클릭해 봐", "수정 전후 화면 비교")도 이 스킬로 하고 references/window-control.md 를 따른다. 보고서 없이 웹 화면을 띄워 보기만 하는 요청은 내장 run 스킬·브라우저 기능이 먼저다.
 ---
 
 # 화면 테스트 · 보고 (khw_screen_test)
@@ -13,7 +14,7 @@ description: 코드 작업이 끝난 뒤 바뀐 화면을 실제 프로그램으
 
 - 창 조작은 `scripts/win.ps1` 을 쓴다. 명령·창 분석 절차·알려진 한계는 `references/window-control.md` 에 있고 그 안전 규칙도 함께 따른다.
 - 스크립트: `scripts/` — `desktop.ps1`(데스크톱 실행기) · `web.mjs`(웹 실행기) · `compose.py`(팝업 합성) · `pixdiff.py`(회차 비교) · `report.py`(HTML)
-- 문서: `references/` — `steps.md`(레시피 문법) · `harness.md`(상태 강제) · `report-format.md`(보고서) · `apps/{프로그램}.json`(프로그램별 레시피 — 있으면 쓰고 없으면 `window-control.md` §1 분석 절차로 만든다)
+- 문서: `references/` — `steps.md`(레시피 문법) · `harness.md`(상태 강제) · `report-format.md`(보고서) · `apps/{프로그램}.json`(프로그램별 실행 레시피) · `apps/{프로그램}.md`(창 분석 메모) — 있으면 쓰고 없으면 `window-control.md` §1 분석 절차로 만든다
 
 ## 0. 안전 규칙 [필수 · 예외 없음]
 
@@ -32,7 +33,7 @@ description: 코드 작업이 끝난 뒤 바뀐 화면을 실제 프로그램으
    - 바뀐 화면은 **전부** 테스트 목록에 넣는다. "코드 경로가 안 바뀌어 보이는" 화면도 빼지 않는다. 사용자가 빼라고 할 때만 뺀다.
    - 바뀌지 않아야 하는 인접 화면(기존 상태)도 회귀 확인용으로 넣는다.
 2. **대상 화면까지의 흐름** — 실행 파일(빌드 산출물 경로) → 로그인 → 중간 확인창 → 메뉴·버튼 → 대상 화면. `references/apps/` 에 레시피가 있으면 재사용하고 없으면 소스(폼 정의·라우터)로 경로를 추정한다. 추정한 부분은 "추정"으로 표시한다.
-3. **필요한 입력** — 계정(아이디·비밀번호·권한) · 테스트 데이터(환자·주문 등) · 서버/DB 접속 · 외부 장비. 무엇이 필요한지만 정리하고 값은 찾지 않는다.
+3. **필요한 입력** — 계정(아이디·비밀번호·권한) · 테스트 데이터(고객·주문 등) · 서버/DB 접속 · 외부 장비. 무엇이 필요한지만 정리하고 값은 찾지 않는다.
 4. **상태를 만드는 방법** — 케이스마다 상태를 어떻게 띄울지 정한다. 코드 없이 되는 방법(데이터·설정 키·테스트 계정·웹 eval)을 먼저 찾고, 안 되면 하네스안(파일:줄 · 코드 · 강제 키)을 만든다(`references/harness.md`).
 5. **기대값** — 케이스마다 무엇이 보여야 통과인지(문구·아이콘·크기·표시/숨김)를 근거(기획서 위치·피그마 노드·이슈 문구)와 함께 적는다. 기대값을 정할 근거가 없으면 질문 목록에 넣는다.
 6. **이전 회차** — 같은 이슈의 이전 캡처 폴더가 있으면 회귀 비교 기준으로 잡는다.
@@ -49,7 +50,7 @@ description: 코드 작업이 끝난 뒤 바뀐 화면을 실제 프로그램으
 테스트 목록 ({N}건)
 | # | 케이스 | 바뀜 | 상태를 만드는 방법 | 기대값(근거) |
 |---|---|---|---|---|
-| 1 | PlanRequired | 신규 | 하네스 env=PlanRequired | 요금제 안내 4줄 (피그마 S1) |
+| 1 | Expired | 신규 | 하네스 env=Expired | 기간 만료 안내 4줄 (기획서 화면 2) |
 | … | 실서버 | — | 강제 없음 | 실제 응답 그대로 |
 
 하네스안 (승인 필요)
@@ -58,12 +59,13 @@ description: 코드 작업이 끝난 뒤 바뀐 화면을 실제 프로그램으
   제거: 테스트 후 삭제 → 재빌드 → [harness] 0건 확인
 
 확인할 것
-  1. 계정: {아이디}의 비밀번호(또는 쓸 계정)를 알려 주세요 — 환경변수로만 씁니다
+  1. 계정: {아이디}(또는 쓸 계정)의 비밀번호를 사용자 환경변수 SCREEN_TEST_PWD 에 직접 넣어 주세요 — 대화로는 받지 않습니다
   2. 진행 방식: 일괄 실행 / 같이 보기(화면마다 멈춤)
   3. {기대값 근거가 없는 케이스} · {데이터 바꾸는 단계가 있으면 그 단계}
 ```
 
-- **계정 전달**: 사용자가 대화로 알려 주면 그 세션의 실행 명령에서만 환경변수로 넘긴다(`$env:SCREEN_TEST_PWD='…'; & desktop.ps1 …`처럼 같은 명령 안에서). 남기고 싶어 하면 사용자 환경변수(`[Environment]::SetEnvironmentVariable('SCREEN_TEST_PWD', '…', 'User')`)를 안내한다 — 실행기가 사용자 환경변수도 읽는다. 값을 응답 문장에 되풀이하지 않는다.
+- **계정 전달**: 기본은 **사용자가 직접 사용자 환경변수에 넣는 것**이다. 사용자가 자기 터미널에서 `[Environment]::SetEnvironmentVariable('SCREEN_TEST_PWD', '…', 'User')` 를 실행하게 안내한다 — 값이 대화·세션 기록에 남지 않는다. 두 실행기(데스크톱 · 웹) 모두 프로세스 → 사용자 환경변수 순으로 읽으므로 Claude Code 를 다시 시작하지 않아도 된다. 테스트가 끝나면 지울지 묻는다(`[Environment]::SetEnvironmentVariable('SCREEN_TEST_PWD', $null, 'User')`).
+- 사용자가 대화로 알려 주기를 원할 때만 그 세션의 실행 명령에서만 넘긴다(`$env:SCREEN_TEST_PWD='…'; & desktop.ps1 …`처럼 같은 명령 안에서). 이때는 **먼저** 알린다: 명령줄에 적은 값은 그 명령이 세션 기록(jsonl)에 원문으로 남고 khw_reflect 의 요약 스크립트는 이 형식을 가리지만 기록 원본에서는 지워지지 않는다. 값을 응답 문장에 되풀이하지 않는다.
 - 이미 답이 정해진 항목(레시피에 있는 흐름 · 사용자가 앞서 말한 계정·방식)은 묻지 않는다. 묻지 않은 항목은 계획 표에 "기존 레시피대로"처럼 근거를 적는다.
 - 질문이 하나도 없으면 계획만 보여 주고 진행한다. 단 **하네스가 있으면 승인은 항상 받는다.**
 
@@ -77,28 +79,35 @@ description: 코드 작업이 끝난 뒤 바뀐 화면을 실제 프로그램으
 ### 실행
 ```powershell
 # 데스크톱 — 케이스 하나
-& "${CLAUDE_SKILL_DIR}/scripts/desktop.ps1" -Recipe recipe.json -Case PlanRequired -Var 'force=PlanRequired' -Out shots\run1\PlanRequired [-KeepOpen]
+& "${CLAUDE_SKILL_DIR}/scripts/desktop.ps1" -Recipe recipe.json -Case Expired -Var 'force=Expired' -Out shots\run1\Expired [-KeepOpen]
 # 웹 — 케이스 하나
-node "${CLAUDE_SKILL_DIR}/scripts/web.mjs" --recipe recipe.json --case PlanRequired --out shots\run1\PlanRequired [--headed --keep-open]
+node "${CLAUDE_SKILL_DIR}/scripts/web.mjs" --recipe recipe.json --case Expired --out shots\run1\Expired [--headed --keep-open]
 # 합성 (팝업을 메인 위 실제 위치에)
-python "${CLAUDE_SKILL_DIR}/scripts/compose.py" shots\run1\PlanRequired\result.json --base main --overlay layer --include 880,640,220,60 --out shots\run1\combo_PlanRequired.png
+python -X utf8 "${CLAUDE_SKILL_DIR}/scripts/compose.py" shots\run1\Expired\result.json --base main --overlay layer --include 880,640,220,60 --out shots\run1\combo_Expired.png
+# 회차 비교 (④)
+python -X utf8 "${CLAUDE_SKILL_DIR}/scripts/pixdiff.py" shots\run0 shots\run1 --diff-out shots\run1\diff
+# 보고서 (④)
+python -X utf8 "${CLAUDE_SKILL_DIR}/scripts/report.py" report.json 화면테스트_{작업명}_{N}차.html
 ```
 
+- 합성: `--overlay` 이름이 result.json 에 없으면 그림을 만들지 않고 종료 1(이전에는 경고만 내고 팝업 없는 그림을 저장했다).
+- 회차 비교: R · G · B · 알파 채널별로 비교한다(작은 색 차이도 다름). 이번 회차에 없는 캡처가 있으면 요약 줄 뒤 종료 1(회귀 확인 누락 · 이전 없음은 새 케이스라 정상). `--diff-out` 폴더(다른 회차의 같은 자리 폴더 포함)와 `diff_*` 그림은 비교에서 빠진다 — **캡처 이름을 `diff_` 로 시작하지 않는다**.
+
 - **일괄 모드**: 테스트 목록 순서대로 전부 돌리고(케이스마다 실행→캡처→종료) ④로 간다. 실패한 케이스는 result.json `error` 와 마지막 캡처로 원인을 보고 레시피를 고쳐 그 케이스만 다시 돌린다.
-- **같이 보기 모드**: 케이스마다 `-KeepOpen`(웹은 `--headed --keep-open`)으로 띄우고 합성 그림을 Read 로 보여 준 뒤 **"다음"을 받을 때까지 멈춘다**. 사용자가 그 화면을 직접 만져 볼 수 있다. "다음"을 받으면 그 pid 를 종료하고 다음 케이스로 간다. 사용자가 지적하면 멈추고 고친 뒤 **그 케이스를 다시 보여 준다.** 코드를 고쳤다면 영향받는 케이스 전부(같은 코드 경로를 타는 다른 상태 포함)를 다시 보여 준다.
+- **같이 보기 모드**: 케이스마다 `-KeepOpen`(웹은 `--headed --keep-open`)으로 띄우고 합성 그림을 Read 로 보여 준 뒤 **"다음"을 받을 때까지 멈춘다**. 사용자가 그 화면을 직접 만져 볼 수 있다. "다음"을 받으면 그 pid 를 종료하고 다음 케이스로 간다. 사용자가 지적하면 멈추고 고친 뒤 **그 케이스를 다시 보여 준다.** 코드를 고쳤다면 영향받는 케이스 전부(같은 코드 경로를 타는 다른 상태 포함)를 다시 보여 준다. 웹 `--keep-open` 은 임시 프로필(로그인 쿠키 포함)을 남긴다. 실행 끝에 `임시 프로필 남김: <경로>` 와 지우는 명령이 출력되고 result.json `profile` 에도 남는다. **브라우저를 닫은 뒤 그 명령으로 지운다.**
 - 화면마다 **기대값과 실제를 대조**해 판정을 적는다(통과 · 확인 필요 · 실패). 눈으로 본 것만 통과로 적고, 확인하지 못한 것은 "미검사"로 남긴다.
 - 실행 중에는 사용자에게 대상 창을 만지지 말아 달라고 알린다(같이 보기 모드에서 사용자가 만지는 것은 예외).
 
 ## ④ 정리 · 보고 · 원복
 
-1. **회귀 비교** — 이전 회차가 있으면 `pixdiff.py 이전폴더 이번폴더 --diff-out diff` 로 바뀌지 않아야 할 화면이 동일한지 확인한다. 바뀐 화면은 diff 그림을 보고서에 넣는다.
-2. **보고서 [필수 · 생략 금지]** — 케이스가 하나뿐인 짧은 재확인이어도 만든다. `report.json` 을 쓰고 `report.py` 로 HTML 을 만든다(`references/report-format.md` 의 필수 항목). 이슈 작업 폴더에 `화면테스트_{이슈}_{N}차.html` 로 두고 **`Start-Process` 로 바로 띄운 뒤** 경로를 알려 준다. 회차가 바뀌어도 이전 보고서는 지우지 않는다.
+1. **회귀 비교** — 이전 회차가 있으면 `pixdiff.py 이전폴더 이번폴더 --diff-out 이번폴더\diff`(예: `shots\run1\diff` · 회차 밖 폴더를 줘도 된다) 로 바뀌지 않아야 할 화면이 동일한지 확인한다. 바뀐 화면은 diff 그림을 보고서에 넣는다.
+2. **보고서** — 케이스가 하나뿐인 짧은 재확인이어도 만든다. `report.json` 을 쓰고 `report.py` 로 HTML 을 만든다(`references/report-format.md` 의 필수 항목). 1단계 출력 폴더(작업 폴더가 있으면 그 아래, 없으면 세션 scratchpad)에 `화면테스트_{작업명}_{N}차.html` 로 두고 **`Start-Process` 로 바로 띄운 뒤** 경로를 알려 준다. 회차가 바뀌어도 이전 보고서는 지우지 않는다.
    - 바뀐 화면만 다시 돌린 회차라도 **같은 렌더링 코드를 타는 기존 화면 1~2개**를 함께 돌려 이전 회차와 `pixdiff` 로 비교한다(회귀 확인).
 3. **원복 [필수]**
    - 하네스 삭제 → 재빌드 → `git diff` 에 `[harness]`·강제 키 0건 확인 → 결과를 보고서 "테스트 방법"과 응답에 적는다.
    - 내가 띄운 프로세스가 남지 않았는지 확인한다(pid 목록 대조).
    - 바꾼 설정·테스트 데이터가 있으면 원래대로 돌리고 그 사실을 적는다.
-4. **레시피 남기기** — 새로 알게 된 흐름·좌표·함정은 `references/apps/{프로그램}.json` 에 반영한다(비밀 값 제외). 다음 테스트는 ①에서 이 레시피를 재사용한다.
+4. **레시피 남기기** — 새로 알게 된 흐름·좌표·함정은 `references/apps/{프로그램}.json` 에 반영한다(비밀 값 제외 · 회사 프로그램은 설치된 스킬 폴더에만 · `references/apps/README.md`). 다음 테스트는 ①에서 이 레시피를 재사용한다.
 
 ## 보고 형식 (응답)
 
@@ -116,4 +125,4 @@ python "${CLAUDE_SKILL_DIR}/scripts/compose.py" shots\run1\PlanRequired\result.j
 - 데스크톱 캡처는 PrintWindow 라 최소화된 창은 못 찍는다. DirectX·일부 하드웨어 가속 화면은 검게 나올 수 있다 → 사용자에게 알리고 그 케이스만 수동 확인을 부탁한다.
 - `compose.py` 의 위치는 DWM 창 영역 기준이다. 캡처 시 1px 테두리를 잘라 내므로 1px 어긋날 수 있다(판정에는 영향 없음).
 - 웹 실행기는 임시 프로필이라 SSO·인증서 로그인처럼 사용자 브라우저 상태가 필요한 화면은 못 들어간다 → ②에서 테스트 계정이나 토큰 주입 방법을 묻는다.
-- 웹 실행기는 Node 22 이상이 필요하다(내장 WebSocket).
+- 웹 실행기는 Node 22 이상이 필요하다(내장 WebSocket). 합성 · 회차 비교는 Python Pillow 가 필요하다(`python -c "import PIL"`).

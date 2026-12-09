@@ -70,7 +70,7 @@ paths:
 
 ## 5. 점수/품질 기준
 
-[`rules-guide.md`](../../rules/workflow/rules-guide.md) 의 품질 평가 체계를 따른다. 소소한 노하우 누적은 재채점 불필요. 섹션 추가/재작성급 대폭 수정 시에는 [`/ScoreRules`](../../commands/ScoreRules.md) 객관 채점 + README 반영 필수.
+[`rules-guide.md`](../../rules/workflow/rules-guide.md) 의 품질 평가 체계를 따른다. 소소한 노하우 누적은 재채점 불필요. 섹션 추가/재작성급 대폭 수정 시에는 [`/score-rules`](../../commands/score-rules.md) 객관 채점 + README 반영 필수.
 
 ---
 

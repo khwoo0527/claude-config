@@ -1,3 +1,7 @@
+---
+summary: claude-config ↔ 프로젝트 .claude 양방향 동기화
+---
+
 claude-config(범용 .claude 마스터) 와 특정 프로젝트의 `.claude/` 폴더를 양방향으로 동기화하는 반자동 커맨드.
 
 > **왜 필요한가**: 정책/룰 변경은 양쪽에서 일어난다.
@@ -9,9 +13,9 @@ claude-config(범용 .claude 마스터) 와 특정 프로젝트의 `.claude/` �
 
 ## 인수
 
-`$ARGUMENTS`: 동기화할 프로젝트의 경로 (예: `/c/Users/khwoo0527/Desktop/toy/CrewUp`).
+`$ARGUMENTS`: 동기화할 프로젝트의 경로 (예: `<프로젝트 폴더 경로>`). claude-config 경로를 모르면 먼저 묻는다.
 
-호출 예시: `/SyncClaudeConfig CrewUp` 또는 절대 경로.
+호출 예시: `/sync-claude-config my-app` 또는 절대 경로.
 
 ## 실행 절차
 
@@ -23,7 +27,12 @@ claude-config 와 프로젝트의 `.claude/` 양쪽을 diff 한다.
 diff -rq "claude-config/" "<project>/.claude/" | grep -v "settings.local.json" | grep -v "\.git$"
 ```
 
-**`settings.local.json` 은 항상 제외** — 로컬 환경 권한, 민감 정보 포함 가능.
+**동기화 제외 목록** (diff 결과에 나와도 복사·삭제하지 않는다)
+- `settings.local.json` — 로컬 권한, 민감 정보
+- `agent-memory/**` — 프로젝트별 작업 캐시
+- 프로젝트에만 있는 팀·프로젝트 전용 스킬
+- `.gitignore`
+- `settings.json` — 차이가 있으면 보고만 하고 사용자가 정한다
 
 ### 2단계: 차이 항목 분류
 
@@ -41,6 +50,7 @@ diff -rq "claude-config/" "<project>/.claude/" | grep -v "settings.local.json" |
 
 #### 시점 비교 (양쪽 다른 내용)
 - `git log -1 --format="%ai" -- <file>` 으로 양쪽 마지막 commit 시점 확인
+- git 저장소가 아닌 쪽은 파일 수정 시각과 내용 diff 로 판단하고, 6단계 커밋은 건너뛴다.
 - commit 메시지에 의도/이유 명시되어 있는지 확인 (정책 변경 vs 옛 잔재 vs 프로젝트 종속 보강)
 
 #### 분기 판단 (프로젝트에만 있음)
@@ -111,9 +121,9 @@ diff -rq "claude-config/" "<project>/.claude/" | grep -v "settings.local.json" |
    grep -inE "PGPASSWORD|-P ['\"]|password|secret|token=" <스테이징 파일들>
    ```
    1건이라도 발견 시 push 중단 + 사용자 보고 (claude-config 는 public repo — 시크릿 유출 즉시 사고).
-3. `git add -A`
-4. `git commit -m "{변경 요약}"` — 의도와 이유 명시
-5. `git push origin <branch>`
+3. 스테이징: claude-config 는 `git add -A`, 프로젝트 쪽은 `git add .claude` (작업 중인 코드 제외)
+4. 커밋 메시지 초안을 보여 주고 사용자 승인 후 `git commit`
+5. push 는 따로 묻는다. 위임 신호가 있어도 push 는 승인 후에만 한다.
 
 > claude-config 가 변경되면 claude-config 도 push 필요. 프로젝트가 변경되면 프로젝트 도 push 필요. **양쪽 모두 누락 없도록 확인**.
 

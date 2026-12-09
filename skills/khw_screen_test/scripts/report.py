@@ -89,6 +89,23 @@ for s in R.get("sections", []):
         sys.exit(f"알 수 없는 섹션 type: {t}")
 
 v = R.get("verdict") or {}
+
+
+def statuses():
+    for s in R.get("sections", []):
+        for r in s.get("rows", []) if s.get("type") == "table" else []:
+            yield from (c.get("status") for c in r if isinstance(c, dict))
+        for c in s.get("cases", []) if s.get("type") == "cases" else []:
+            yield c.get("status")
+
+
+# report-format.md: 하나라도 fail 이면 결론도 fail — 결론이 사실과 반대로 나가지 않게 그림을 만들지 않고 멈춘다.
+found = set(statuses())
+if "fail" in found and v.get("level") != "fail":
+    sys.exit(f"결론 불일치: 실패(fail) 항목이 있는데 verdict.level 이 '{v.get('level')}' 이다 — verdict 를 fail 로 고친 뒤 다시 실행")
+if "skip" in found and "미검사" not in str(v.get("text", "")):
+    print("경고: 미검사(skip) 항목이 있는데 결론 문장에 '미검사'가 없다")
+
 vcls = STATUS.get(v.get("level"), ("ok", ""))[0]
 verdict = f'<div class="verdict v-{vcls}">{esc(v.get("text", ""))}</div>' if v else ""
 

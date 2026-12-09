@@ -884,7 +884,7 @@ function getUserName(user: User): string { return user.name; }
 > - 테스트 프레임워크 설정
 
 <!-- 개선 이력
-- 2026-07-03: /ScoreRules 독립 채점 55(상한)→1차 50→보강→**76점 Level 3** (게이트 전 카테고리 통과).
+- 2026-07-03: /score-rules 독립 채점 55(상한)→1차 50→보강→**76점 Level 3** (게이트 전 카테고리 통과).
   함정 11개(4요소)/체크리스트 5종+디버깅 흐름/우회금지 6행/에러 경계 기준/|| vs ?? 쌍 등 보강.
 - 2026-07-03: 전면 보강 (55점 상한 해소) — 실전 함정 & 지뢰 9개(4요소)/검증 체크리스트 3종+디버깅 흐름/우회금지 6행 신설.
   TS 6.0 기준 현대화: tsconfig 재작성(verbatimModuleSyntax·erasableSyntaxOnly), enum 지양 확정(as const 대체 패턴),

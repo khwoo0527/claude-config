@@ -1,3 +1,7 @@
+---
+summary: 목표 한 줄로 PRD→구현까지 자동 진행
+---
+
 목표 한 줄을 받아 현재 상태를 진단하고, 필요한 단계(PRD→ROADMAP→Phase→Sprint→구현→마무리)를 알아서 체이닝하는 지시자 모드 오케스트레이터.
 
 > **왜 필요한가**: 파이프라인 에이전트들은 훌륭하지만 각각을 사용자가 순서대로 직접 호출해야 했다.
@@ -28,9 +32,9 @@
 
 | 목표 크기 | 기준 | 체인 |
 |---|---|---|
-| **Hotfix 급** | 프로덕션 버그, 파일 3개/50줄 이하 | 바로 수정 → hotfix-close |
-| **Sprint 급** | 기능 1개, 기존 Phase 범위 내 | sprint-planner → 【계획 승인】 → /sprint-dev → 【완료 검수】 → sprint-close → 【PR 검토】 → sprint-review → 【머지/수동 검증 승인】 |
-| **Phase 급** | 다중 스프린트 규모 신규 영역 | phase-planner → 【Phase 승인】 → Sprint 급 체인 반복 |
+| **Hotfix 급** | 프로덕션 버그, 파일 3개/50줄 이하 | 바로 수정 (커밋 안 함) → hotfix-close (리뷰·빌드 → 【커밋·push 승인】 → 커밋·PR) |
+| **Sprint 급** | 기능 1개, 기존 Phase 범위 내 | sprint-planner → 【계획 승인】 → /sprint-dev (말미에 sprint-close 를 호출해 리뷰·검증·문서) → 【완료 리뷰: 화면 확인 + 리뷰 결과 + 커밋·push 승인】 → sprint-close 재개(커밋·PR) → 【머지 승인】 |
+| **Phase 급** | 다중 스프린트 규모 신규 영역 | phase-planner → 【Phase 승인】 → Sprint 급 체인 반복 → 【Phase 통합 리뷰】 |
 | **프로젝트 급** | CLAUDE.md 없음 / 새 제품 | project-init → PRD 인터뷰 → prd-to-roadmap → Phase 급 체인 |
 
 진단 결과와 실행 계획을 한 화면으로 보고:
@@ -38,8 +42,8 @@
 🧭 /drive 진단
 현재 상태: {CLAUDE.md ✅ / ROADMAP ✅ Phase 2 진행 중 / sprint4 완료}
 목표 판정: "{목표}" → Sprint 급 (Phase 2 범위 내)
-실행 계획: sprint-planner 로 sprint5 계획 → 승인 후 L{N} 구현 → close → review
-사용자 게이트 (L2 기준): ① sprint5.md 승인 ② 완료 검수 (화면 확인) ③ PR 검토 ④ 머지/수동 검증 승인 — 예상 개입 4회
+실행 계획: sprint-planner 로 sprint5 계획 → 승인 후 L{N} 구현 → close (리뷰·검증·커밋·PR)
+사용자 게이트 (L2 기준): ① sprint5.md 승인 ② 완료 리뷰 (화면 확인 + 리뷰 결과 + 커밋·push 승인) ③ 머지 승인 — 예상 개입 3회
 진행할까요?
 ```
 
@@ -47,12 +51,15 @@
 
 - 각 단계는 **기존 에이전트/커맨드를 그대로 호출** — 이 커맨드는 지휘만 하고 절차를 중복 구현하지 않는다.
 - 단계 간 산출물 인터페이스 확인 후 다음 단계로 (예: sprint{N}.md 생성 확인 → /sprint-dev).
-- **인터뷰형 단계는 인라인 수행**: project-init·phase-planner·prd-to-roadmap·요구사항 인터뷰처럼 실행 중 사용자 대화가 필요(하거나 전환될 수 있는)한 단계는 서브에이전트로 스폰하지 않는다 — 메인 스레드가 해당 에이전트 문서를 Read 하여 절차 그대로 인라인 수행 (agent-guide.md § 실행 방식 참조). 상호작용 없는 단계(sprint-close 등)는 스폰 가능.
+- **인터뷰형 단계는 인라인 수행**: project-init·phase-planner·prd-to-roadmap·요구사항 인터뷰처럼 실행 중 사용자 대화가 필요(하거나 전환될 수 있는)한 단계는 서브에이전트로 스폰하지 않는다 — 메인 스레드가 해당 에이전트 문서를 Read 하여 절차 그대로 인라인 수행 (agent-guide.md § 실행 방식 참조). 상호작용 없는 단계(sprint-planner L2 등)는 스폰 가능. sprint-close 는 승인 게이트에서 "승인 대기"로 돌아오는 2회 호출형 — 스폰 가능.
 - **게이트 (supervision.md 따름)**:
   - 요구사항이 모호하면 → 인터뷰 (짧게, 핵심만 — 답을 추측으로 채우지 않음)
   - 계획 문서(sprint/phase) 생성 직후 → 사용자 승인 대기 (L0~L2. **L3 은 phase{N}.md 승인만 게이트** — 그 범위 내 sprint 계획은 보고 후 자동 진행)
-  - 구현 구간 → 선언된 레벨의 게이트만 적용 (L2: 자동 주행 + 완료 검수)
-  - **sprint-close 후 → 사용자 PR 검토 게이트** (sprint-review 의 선행 조건 — L3 은 보고 후 자동 진행)
+  - 구현 구간 → 선언된 레벨의 게이트만 적용 (L2: 자동 주행 + 완료 리뷰)
+  - **구현 완료 후 → sprint-close 가 리뷰·검증·문서 정리 → 완료 리뷰 게이트** (커밋·push 승인 포함. L0~L1 은 사용자 "확인 완료" 후 sprint-close 호출. L3 은 커밋까지 자동 — push 는 승인)
+    - sprint-close 를 부르는 것은 /sprint-dev 다 (이 커맨드가 따로 또 부르지 않는다). 승인 후에는 프롬프트에 "승인됨 — 6단계부터" 를 적어 다시 호출한다 — 절차는 sprint-dev.md 6단계가 진실 원천.
+  - **L3 연속 스프린트**: push 승인 대기 중에는 다음 스프린트를 직전 sprint 브랜치에서 이어 딴다 (sprint-dev.md 3단계). 대기 중인 push · PR 은 Phase 통합 리뷰에서 앞 스프린트부터 순서대로 승인받는다
+  - **Phase 의 마지막 스프린트 후 → Phase 통합 리뷰 게이트** (모든 레벨 — sprint-workflow.md § Phase 리뷰)
   - push/메인 병합/배포 → 레벨 무관 사용자 게이트
 - 단계 사이 진행 보고 1줄씩 남긴다 (자리 비운 사용자가 돌아와서 흐름 파악 가능하게).
 
@@ -61,9 +68,9 @@
 ```
 🏁 /drive 완료: {목표}
 거쳐간 단계: {체인 요약}
-산출물: {sprint5.md, 커밋 N개, PR 링크, deploy.md 갱신 ...}
+산출물: {sprint5.md, 커밋 1개, PR 링크, deploy.md 갱신 ...}
 사용자 개입: {실제 발생 게이트 횟수}
-다음 추천: {sprint-review 대기 / 다음 스프린트 후보 ...}
+다음 추천: {PR 머지 대기 / 다음 스프린트 후보 ...}
 ```
 
 ## 에러/중단 처리

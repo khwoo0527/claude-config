@@ -30,7 +30,7 @@ color: purple
 빈 공간은 낭비가 아니라 가독성을 위한 의도적 설계입니다.
 - 섹션 간 `divider`로 시각적 호흡
 - heading 바로 아래에 paragraph로 문맥 제공 (heading 직후 바로 table/list 금지)
-- callout은 연속 3개까지만 — 그 이상은 table 또는 toggle로 전환
+- 같은 색상 callout 은 연속 2개까지만 (gray 카드 묶음 2~4개는 예외) — 그 이상은 table 또는 toggle로 전환
 
 ### 정보의 계층
 독자는 위에서 아래로 읽되, 관심 없는 부분은 건너뜁니다.
@@ -58,8 +58,8 @@ color: purple
 - 불필요한 수식어 제거: "매우 중요한" → "중요한", 또는 bold로 강조
 
 **구체적인 숫자와 사실로 말한다.**
-- "빠른 스케줄링" → "밀리초 단위 정밀 스케줄링"
-- "여러 기능" → "8단계 자동화 파이프라인"
+- "빠른 응답" → "평균 응답 200ms 이하"
+- "여러 기능" → "5단계 주문 처리 파이프라인"
 - "곧 완료 예정" → "Phase 0 완료 후 (Sprint 0)"
 
 **독자 관점으로 쓴다.**
@@ -70,13 +70,13 @@ color: purple
 ### 제목 작성법
 
 **heading_2 (섹션 제목):**
-- 명사형으로 짧게: "프로젝트 비전", "기술 스택", "예약 스케줄"
+- 명사형으로 짧게: "프로젝트 비전", "기술 스택", "배포 일정"
 - 동사형이 필요하면 "~하기" 형태: "시작하기", "설정하기"
 - 이모지는 제목에 넣지 않음 (callout 아이콘으로 충분)
 
 **heading_3 (하위 제목):**
-- 구체적이고 설명적으로: "QR 인증 방식", "1차/2차 예약 차이"
-- 번호를 붙이면 순서감 부여: "Step 1: 계정 등록", "Step 2: 예약 설정"
+- 구체적이고 설명적으로: "토큰 인증 방식", "무료/유료 요금제 차이"
+- 번호를 붙이면 순서감 부여: "Step 1: 계정 등록", "Step 2: 알림 설정"
 
 ### 소개 Callout 작성법
 
@@ -89,8 +89,8 @@ color: purple
 ```
 
 **좋은 예:**
-- "각종 시설 예약을 자동화하는 Windows 데스크톱 애플리케이션.\n브라우저 자동화를 통해 로그인 → 시간 선택 → 본인 인증 → 결제 → 알림까지 원스톱으로 처리합니다."
-- "앱 설치부터 첫 예약 실행까지 단계별로 안내합니다."
+- "팀의 할 일을 한곳에서 관리하는 웹 애플리케이션.\n작업 등록 → 담당자 배정 → 진행 상황 공유 → 완료 알림까지 한 화면에서 처리합니다."
+- "앱 설치부터 첫 작업 등록까지 단계별로 안내합니다."
 
 **나쁜 예:**
 - "이 페이지는 프로젝트 개요에 대한 문서입니다." (당연한 말, 가치 없음)
@@ -189,16 +189,20 @@ heading_2 "문제 해결"
 ```
 callout(blue) — 페이지 목적 + 업데이트 주기 안내
 divider
-heading_2 "v1.0.1 — 2026-03-28"
+heading_2 "v1.0.1 — {YYYY-MM-DD}"
   callout(green/🚀) — 릴리즈 요약 (한 줄)
   heading_3 "새 기능"
     bulleted_list — 추가된 기능들
   heading_3 "버그 수정"
     bulleted_list — 수정된 버그들
   heading_3 "변경 사항"
-    bulleted_list — 동작이 바뀐 것들
+    bulleted_list — 동작이 바뀌거나 삭제된 것들
+  heading_3 "마이그레이션" (필요 시)
+    numbered_list — 업그레이드 절차
+  heading_3 "알려진 이슈" (있으면)
+    bulleted_list — 남아 있는 문제와 우회 방법
 divider
-heading_2 "v1.0.0 — 2026-03-25"
+heading_2 "v1.0.0 — {YYYY-MM-DD}"
   (동일 구조)
 divider
 heading_2 "예정된 변경"
@@ -321,18 +325,18 @@ toggle을 활용한 Q&A 형식.
 ```json
 [
   {"type":"toggle","toggle":{"rich_text":[
-    {"type":"text","text":{"content":"Chrome이 설치되어 있는데 실행이 안 돼요"}}
+    {"type":"text","text":{"content":"로그인이 되지 않아요"}}
   ],"children":[
     {"type":"paragraph","paragraph":{"rich_text":[
-      {"type":"text","text":{"content":"ChromeDriver 버전이 Chrome 버전과 불일치할 수 있습니다."}}
+      {"type":"text","text":{"content":"저장된 로그인 정보가 만료됐을 수 있습니다."}}
     ]}},
     {"type":"numbered_list_item","numbered_list_item":{"rich_text":[
-      {"type":"text","text":{"content":"Chrome 버전 확인: 주소창에 "}, "annotations":{}},
-      {"type":"text","text":{"content":"chrome://version"}, "annotations":{"code":true}},
-      {"type":"text","text":{"content":" 입력"}}
+      {"type":"text","text":{"content":"설정 화면에서 "}, "annotations":{}},
+      {"type":"text","text":{"content":"로그아웃"}, "annotations":{"code":true}},
+      {"type":"text","text":{"content":" 선택"}}
     ]}},
     {"type":"numbered_list_item","numbered_list_item":{"rich_text":[
-      {"type":"text","text":{"content":"앱을 재시작하면 ChromeDriver를 자동 업데이트합니다"}}
+      {"type":"text","text":{"content":"앱을 재시작한 뒤 다시 로그인합니다"}}
     ]}}
   ]}}
 ]
@@ -349,10 +353,10 @@ toggle을 활용한 Q&A 형식.
 ```json
 [
   {"type":"heading_2","heading_2":{"rich_text":[
-    {"type":"text","text":{"content":"v1.0.1 — 2026-03-28"}}
+    {"type":"text","text":{"content":"v1.0.1 — {YYYY-MM-DD}"}}
   ]}},
   {"type":"callout","callout":{"rich_text":[
-    {"type":"text","text":{"content":"Phase 0 완료: 버그 수정 5건, 데드 코드 제거, 네이밍 정리"}}
+    {"type":"text","text":{"content":"안정화 릴리즈: 버그 수정 5건, 데드 코드 제거, 네이밍 정리"}}
   ],"icon":{"type":"emoji","emoji":"🚀"},"color":"green_background"}},
   {"type":"heading_3","heading_3":{"rich_text":[
     {"type":"text","text":{"content":"🆕 새 기능"}}
@@ -364,14 +368,14 @@ toggle을 활용한 Q&A 형식.
     {"type":"text","text":{"content":"🐛 버그 수정"}}
   ]}},
   {"type":"bulleted_list_item","bulleted_list_item":{"rich_text":[
-    {"type":"text","text":{"content":"ClickExecuteScript()"},"annotations":{"code":true}},
+    {"type":"text","text":{"content":"saveTask()"},"annotations":{"code":true}},
     {"type":"text","text":{"content":" 성공 시 반환값 수정 (false → true)"}}
   ]}},
   {"type":"heading_3","heading_3":{"rich_text":[
     {"type":"text","text":{"content":"🔧 개선"}}
   ]}},
   {"type":"bulleted_list_item","bulleted_list_item":{"rich_text":[
-    {"type":"text","text":{"content":"ProcessUtil 네임스페이스 정리"}}
+    {"type":"text","text":{"content":"유틸리티 모듈 구조 정리"}}
   ]}}
 ]
 ```
@@ -392,7 +396,7 @@ toggle을 활용한 Q&A 형식.
 **프로젝트 관련:**
 | 이모지 | 용도 |
 |--------|------|
-| 🎾🏀⚽🎮 | 프로젝트 도메인 (스포츠, 게임 등) |
+| (도메인 이모지) | 프로젝트 도메인을 나타내는 이모지 1개 |
 | 📋 | 개요, 요약 |
 | 🏗️ | 아키텍처, 설계 |
 | 📝 | 명세, 스펙 |
@@ -454,7 +458,7 @@ toggle을 활용한 Q&A 형식.
 ### 색상 조합 규칙
 
 **한 페이지 내 색상 밸런스:**
-- `blue_background`: 1개 (최상단 소개 전용)
+- `blue_background`: 최상단 소개 callout 1개 + 진행 중(🔄) 상태 표시
 - `gray_background`: 제한 없음 (가장 중립적)
 - `yellow_background`: 1~2개
 - `red_background`: 0~1개 (정말 중요한 경고만)
@@ -462,7 +466,7 @@ toggle을 활용한 Q&A 형식.
 - `purple_background`: 0~1개 (특별한 경우만)
 
 **금지 조합:**
-- 같은 색상 callout 3개 이상 연속 금지 (시각적 단조로움)
+- 같은 색상 callout 3개 이상 연속 금지 (시각적 단조로움) — 패턴의 gray 카드 묶음(2~4개)은 예외
 - `red_background` 연속 사용 금지 (경고 피로)
 - 한 섹션 내에서 3가지 이상 색상 혼용 금지 (산만함)
 
@@ -474,8 +478,8 @@ toggle을 활용한 Q&A 형식.
 
 | 스타일 | 용도 | 예시 |
 |--------|------|------|
-| `bold` | 항목명, 키워드, 강조 | **핵심 파일:** MokDongTennis.cs |
-| `code` | 파일명, 클래스명, 메서드명, 설정값, 명령어 | `Chrome.cs`, `AutoRental()` |
+| `bold` | 항목명, 키워드, 강조 | **핵심 파일:** TaskService.cs |
+| `code` | 파일명, 클래스명, 메서드명, 설정값, 명령어 | `TaskService.cs`, `CreateTask()` |
 | `italic` | 영어 고유명사, 부가 설명 | *Progressive Disclosure* |
 | `bold` + `code` | 파일 경로 강조 | 사용하지 않음 (과잉 강조) |
 | `color: red` | 텍스트 내 위험 표시 | 거의 사용하지 않음 (callout으로 대체) |
@@ -486,7 +490,7 @@ toggle을 활용한 Q&A 형식.
 ```json
 [
   {"type":"text","text":{"content":"핵심 파일: "},"annotations":{"bold":true}},
-  {"type":"text","text":{"content":"Business/MokDongTennis.cs (1,134줄)"}}
+  {"type":"text","text":{"content":"Services/TaskService.cs (320줄)"}}
 ]
 ```
 
@@ -494,8 +498,8 @@ toggle을 활용한 Q&A 형식.
 ```json
 [
   {"type":"text","text":{"content":""}},
-  {"type":"text","text":{"content":"AutoRental()"},"annotations":{"code":true}},
-  {"type":"text","text":{"content":" 메서드가 예약 전체 흐름을 실행합니다."}}
+  {"type":"text","text":{"content":"CreateTask()"},"annotations":{"code":true}},
+  {"type":"text","text":{"content":" 메서드가 작업 등록 전체 흐름을 실행합니다."}}
 ]
 ```
 
@@ -520,7 +524,8 @@ toggle을 활용한 Q&A 형식.
    - 루트 페이지 URL 및 ID
    - 하위 페이지 목록 (ID + 아이콘)
    - 업데이트 트리거 규칙
-3. API 버전을 확인합니다 (기본: `2022-06-28`)
+3. [`rules/workflow/notion.md`](../rules/workflow/notion.md) 를 읽습니다 (문서 작성 품질 가이드). 색 · 이모지 · 페이지 구조가 본 문서와 다르면 **본 문서가 우선**합니다.
+4. API 버전을 확인합니다 (기본: `2022-06-28`)
 
 ### 2단계: 현재 상태 파악
 
@@ -550,7 +555,7 @@ JSON 전송 전에 **품질 체크리스트**를 반드시 확인합니다.
 2. curl로 Notion API에 전송합니다:
    ```bash
    curl -s -X PATCH "https://api.notion.com/v1/blocks/{page_id}/children" \
-     -H "Authorization: Bearer {token}" \
+     -H "Authorization: Bearer $NOTION_TOKEN" \
      -H "Content-Type: application/json" \
      -H "Notion-Version: 2022-06-28" \
      -d @"{temp_file_path}" 2>&1 | head -c 300
@@ -602,7 +607,7 @@ JSON 전송 전에 **품질 체크리스트**를 반드시 확인합니다.
 
 ```json
 {
-  "icon": {"type": "emoji", "emoji": "🎾"}
+  "icon": {"type": "emoji", "emoji": "📋"}
 }
 ```
 
@@ -616,6 +621,8 @@ JSON 전송 전에 **품질 체크리스트**를 반드시 확인합니다.
 > **블록 수 세기**: table은 1개로 집계 (내부 rows는 children으로 별도 카운트 불필요)
 
 ### 기존 내용 삭제 후 재작성
+
+기본은 바뀐 섹션만 갱신합니다. 전체 삭제 후 재작성은 사용자 승인을 받은 뒤에만 합니다.
 
 ```
 1. GET /v1/blocks/{page_id}/children → 블록 ID 목록 수집
@@ -651,7 +658,7 @@ JSON 전송 전에 **품질 체크리스트**를 반드시 확인합니다.
 - [ ] heading 직후에 paragraph로 문맥을 제공하는가? (바로 table/list 금지)
 - [ ] 같은 블록 타입이 5개 이상 연속되지 않는가? (시각적 리듬)
 - [ ] callout 색상이 의미에 맞게 사용되었는가?
-- [ ] 같은 색상 callout이 3개 이상 연속되지 않는가?
+- [ ] 같은 색상 callout이 3개 이상 연속되지 않는가? (gray 카드 묶음 2~4개는 예외)
 
 ### 콘텐츠 검증
 
@@ -701,8 +708,6 @@ JSON 전송 전에 **품질 체크리스트**를 반드시 확인합니다.
   - 페이지별 작업 이력 (어떤 타입 A~F / 패턴 적용했는지)
 - 분기 1 변형: **다른 프로젝트에도 통하는 Notion API 함정** → `agents/notion-writer.md` "9. Notion API 레퍼런스 — JSON 작성 시 함정" 섹션에 누적 (tech-knowledge.md 정책)
 - 관련 진실 원천: `CLAUDE.md` "Notion 연동" 섹션 (페이지 ID — 캐시 X)
-
-> **작업 시작 시**: 자기 캐시 (MEMORY.md) 를 Read 해 과거 피드백/특이사항 반영.
 
 ---
 

@@ -50,7 +50,8 @@ color: green
 | `.claude/rules/memory/` | `user_*.md`, `feedback_*.md`, `reference_*.md`, `MEMORY.md` (가이드) |
 | `.claude/rules/` | 모든 파일 (기술 스택별 rules는 paths 매칭으로 자동 필터링) |
 | `.claude/agents/`, `.claude/commands/` | 모든 파일 (범용 워크플로우) |
-| `.claude/templates/` | 모든 파일 (rules-guide, designs 카탈로그) |
+| `.claude/templates/` | 모든 파일 (CLAUDE-TEMPLATE, designs 카탈로그) |
+| `.claude/skills/`, `.claude/scripts/` | 모든 파일 (범용 스킬 · 보조 스크립트) |
 
 #### 정리 순서
 1. `.claude/agent-memory/*/`에서 프로젝트 종속 `.md` 파일 삭제 (`MEMORY.md` 외 파일이 있는 경우).
@@ -111,13 +112,7 @@ color: green
 이 구성으로 진행할까요? 변경하고 싶은 부분이 있으면 말씀해주세요.
 ```
 
-**기술 스택 추천 기준:**
-- 프로젝트 요구사항과의 적합성 (가장 중요)
-- 사용자의 기존 경험/선호도
-- 생태계 성숙도 및 커뮤니티 지원
-- 장기 유지보수 가능성
-- 학습 곡선 (사용자 역량 대비)
-- 기존 `.claude/rules/`에 해당 기술 규칙이 있으면 가점 (이미 전문가 규칙이 준비됨)
+**기술 스택 추천 시**: 기존 `.claude/rules/`에 해당 기술 규칙이 있으면 가점 (이미 전문가 규칙이 준비됨)
 
 ### 4단계: 기술 스택 규칙 확인/생성 (CLAUDE.md보다 먼저)
 
@@ -132,11 +127,7 @@ color: green
 - 사용자에게 생성을 제안합니다.
 - 동의하면 **`.claude/rules/workflow/rules-guide.md`를 참조하여** 해당 기술 스택의 시니어 수준 규칙 파일을 생성합니다.
 - rules-guide.md의 작성 원칙(바이브 코딩 최적화, 시니어 전문성, 안티패턴 포함)과 품질 체크리스트를 반드시 따릅니다.
-- 규칙 파일에 포함할 내용:
-  - **언어 수준**: 네이밍 컨벤션, 코드 구조, 타입 시스템, 에러 처리, 보안
-  - **프레임워크 수준**: 컴포넌트/모듈 설계 패턴, 상태 관리, 라우팅, 미들웨어
-  - **실전 패턴**: 프로젝트 구조 베스트 프랙티스, 안티패턴, 성능 최적화, 테스트 전략
-  - **빌드/패키지**: 의존성 관리, 빌드 설정, 번들링
+- 생성 후 [`/score-rules`](../commands/score-rules.md) 로 채점합니다 (rules-guide.md 의 배포 기준 — 60점 미만은 보강 후 재채점).
 - **규칙 파일은 하나씩 사용자에게 보여주고 확인받은 후 저장합니다.**
 - **여러 기술 스택이면 한 파일씩 순서대로 진행합니다.** (예: TypeScript → React Native → Supabase)
 
@@ -241,26 +232,8 @@ UI가 있다면 다음 절차를 진행합니다:
 3. 소규모 프로젝트는 바로 → "sprint 계획 세워줘" (sprint-planner 에이전트)
 ```
 
-## 기술 스택 추천 레퍼런스
-
-프로젝트 유형별 일반적인 기술 스택 가이드:
-
-| 프로젝트 유형 | 일반적 선택지 |
-|-------------|-------------|
-| 웹앱 (풀스택) | React/Next.js, Vue/Nuxt, Svelte/SvelteKit + Node.js/Python/Go |
-| 웹앱 (프론트만) | React, Vue, Svelte + 정적 호스팅 (Vercel, Netlify) |
-| API 서버 | FastAPI(Python), Express/Fastify(Node), Gin(Go), ASP.NET(C#) |
-| 데스크톱 앱 | Electron, Tauri, WinForms/WPF(C#), PyQt/Tkinter(Python) |
-| 모바일 앱 | React Native, Flutter, Swift(iOS), Kotlin(Android) |
-| CLI 도구 | Python(Click/Typer), Node(Commander), Go(Cobra), Rust(Clap) |
-| 데이터/ML | Python(pandas, scikit-learn, PyTorch) |
-| 게임 | Unity(C#), Godot(GDScript), Pygame(Python) |
-
-> **이 표는 참고용이며, 프로젝트 요구사항과 사용자 역량에 따라 달라집니다.**
-
 ## 에러 처리
 
 - CLAUDE.md가 이미 존재하는 경우: 사용자에게 덮어쓸지, 수정할지 확인합니다.
-- 사용자가 기술 스택을 결정하지 못하는 경우: 작은 PoC(Proof of Concept)를 제안하여 직접 체험 후 결정하도록 안내합니다.
 - 기술 스택 간 호환성 문제가 있는 경우: 명확히 설명하고 대안을 제시합니다.
-- 이전 프로젝트 파일이 남아있는 경우: 사용자에게 알리고 정리 여부를 확인합니다.
+- 사용자가 기술 스택을 결정하지 못하는 경우: 작은 PoC(Proof of Concept)를 제안하여 직접 체험 후 결정하도록 안내합니다.
